@@ -16,6 +16,10 @@ type Decision struct {
 }
 
 func (s *Store) Review(ctx context.Context, u Identity, id string, d Decision) (schema.Session, error) {
+	return s.review(ctx, u, id, d, false)
+}
+
+func (s *Store) review(ctx context.Context, u Identity, id string, d Decision, normalOnly bool) (schema.Session, error) {
 	s.writes.Lock()
 	defer s.writes.Unlock()
 	r, err := s.run(ctx, id)
@@ -27,6 +31,9 @@ func (s *Store) Review(ctx context.Context, u Identity, id string, d Decision) (
 	}
 	if r.Revision != d.Revision || r.Stop == nil || (r.Status == "approved" && d.Action != "correct") || r.Status == "rejected" {
 		return r, ErrConflict
+	}
+	if normalOnly && (r.Status != "pending" || !r.Priced || len(r.Flags) != 0) {
+		return r, bad("session requires individual review")
 	}
 	now := time.Now().UTC()
 	if (r.Status == "review" || d.Action != "approve") && strings.TrimSpace(d.Reason) == "" {

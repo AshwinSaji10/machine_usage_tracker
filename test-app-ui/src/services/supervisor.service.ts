@@ -1,6 +1,44 @@
 import { post, request } from "../lib/http";
 import type { SessionRow, Snapshot } from "./session.types";
 
+export const queueLabels = {
+    exceptions: "Exceptions",
+    ready: "Ready to approve",
+    running: "Running",
+    reviewed: "Reviewed",
+} as const;
+export type QueueGroup = keyof typeof queueLabels;
+export type QueueQuery = { group: QueueGroup; page: number; client: string; site: string };
+export type QueueRow = Pick<SessionRow, "id" | "machineName" | "assetCode" | "clientName" | "siteName" |
+    "startedAt" | "stoppedAt" | "status" | "priced" | "flags" | "revision"> & { lastAction?: string };
+type FilterOption = { id: string; name: string };
+type QueuePage = {
+    asOf: string;
+    page: number;
+    pageSize: number;
+    counts: Record<QueueGroup, number>;
+    clients: FilterOption[];
+    sites: FilterOption[];
+    rows: QueueRow[];
+};
+export type ApprovalItem = Pick<QueueRow, "id" | "revision">;
+export type ApprovalResult = { id: string; approved: boolean; reason?: string };
+
+export function fetchQueue(query: QueueQuery, signal: AbortSignal) {
+    const params = new URLSearchParams({ ...query, page: String(query.page) });
+    return request<QueuePage>(`/api/supervisor/queue?${params}`, { signal });
+}
+export function fetchSession(id: string, signal: AbortSignal) {
+    return request<SessionRow>(`/api/supervisor/sessions/${encodeURIComponent(id)}`, { signal });
+}
+export function fetchTotals(client: string, site: string, signal: AbortSignal) {
+    const params = new URLSearchParams({ client, site });
+    return request<{ status: string; currency: string; amount: string }[]>(`/api/supervisor/totals?${params}`, { signal });
+}
+export function approveSelected(items: ApprovalItem[]) {
+    return post<ApprovalResult[]>("/api/supervisor/approvals", { items });
+}
+
 type SessionReview = {
     action?: string | null;
     revision: number;

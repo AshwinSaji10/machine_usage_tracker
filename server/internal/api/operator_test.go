@@ -57,6 +57,10 @@ func TestOperatorAccess(t *testing.T) {
 		t.Fatal("missing expiring HttpOnly login cookie")
 	}
 	cookie = cookies[0]
+	call("GET", "/api/supervisor/queue", "", 403)
+	call("GET", "/api/supervisor/totals", "", 403)
+	call("GET", "/api/supervisor/sessions/test-session", "", 403)
+	call("POST", "/api/supervisor/approvals", "{}", 403)
 	body := call("GET", me, "", 200).Body.String()
 	if !strings.Contains(body, store.OperatePermission) || strings.Contains(body, "password") {
 		t.Fatal("unexpected current-user permissions or fields")

@@ -1,29 +1,78 @@
+import { useCallback, useState } from "react";
 import { DashboardHeading } from "../../components/DashboardHeading";
 import { useLiveWorkspace } from "../../hooks/useLiveWorkspace";
-import { SessionCard } from "../sessions/components/SessionCard";
+import { fetchQueue, queueLabels } from "../../services/supervisor.service";
+import type { QueueGroup, QueueQuery } from "../../services/supervisor.service";
 import { SessionFilters } from "../sessions/components/SessionFilters";
-import { SessionTotals } from "../sessions/components/SessionTotals";
-import { fetchSupervisorSessions } from "../../services/supervisor.service";
-import { useSessionFilters } from "../sessions/useSessionFilters";
-import { ReviewForm } from "./components/ReviewForm";
-import { SessionHistory } from "./components/SessionHistory";
+import { FinancialSummary } from "./components/QueueDetails";
+import { ReviewQueue } from "./components/ReviewQueue";
+import type { ApprovalNotice } from "./components/ReviewQueue";
+import "./supervisor.css";
+
+const groups = Object.keys(queueLabels) as QueueGroup[];
+const emptyMessage = {
+    exceptions: "No exceptions",
+    ready: "No sessions ready to approve",
+    running: "No running sessions without warnings",
+    reviewed: "No reviewed sessions",
+};
 
 export default function SupervisorPage({ refreshAuth }: { refreshAuth: () => void }) {
-    const { data, error, busy, submit } = useLiveWorkspace(fetchSupervisorSessions, refreshAuth);
-    const filters = useSessionFilters(data?.sessions ?? []);
-    const asOf = data?.asOf ?? "";
-    return (
-        <>
-            <DashboardHeading title="Live usage & approvals" asOf={asOf} error={error} />
-            <SessionFilters {...filters} />
-            <SessionTotals rows={filters.visible} />
-            {filters.visible.map((row) => (
-                <SessionCard key={row.id} row={row} asOf={asOf} history={<SessionHistory row={row} />}>
-                    {row.stoppedAt && row.status !== "rejected" && (
-                        <ReviewForm row={row} busy={busy} submit={submit} />
-                    )}
-                </SessionCard>
-            ))}
-        </>
-    );
+    const [query, setQuery] = useState<QueueQuery>({ group: "exceptions", page: 1, client: "", site: "" });
+    const [notice, setNotice] = useState<ApprovalNotice | null>(null);
+    const [showTotals, setShowTotals] = useState(false);
+    const load = useCallback(async (signal: AbortSignal) => ({
+        page: await fetchQueue(query, signal), query,
+    }), [query]);
+    const { data, busy, error, submit } = useLiveWorkspace(load, refreshAuth);
+    const page = data?.query === query ? data.page : undefined;
+    const count = page?.counts[query.group] ?? 0;
+    const pages = page ? Math.max(1, Math.ceil(count / page.pageSize)) : 1;
+    if (page && query.page > pages) setQuery({ ...query, page: pages });
+
+    function change(updates: Partial<QueueQuery>) {
+        setNotice(null);
+        setQuery(previous => ({ ...previous, page: 1, ...updates }));
+    }
+
+    const currentFilters = data?.page;
+    return <section className="supervisor">
+        <DashboardHeading title="Session review" asOf={page?.asOf ?? currentFilters?.asOf ?? ""} error={error} />
+        <fieldset className="queue-filters" disabled={busy} aria-label="Filter sessions">
+            <SessionFilters client={query.client} site={query.site}
+                clients={new Map(currentFilters?.clients.map(item => [item.id, item.name]))}
+                sites={new Map(currentFilters?.sites.map(item => [item.id, item.name]))}
+                selectClient={client => change({ client, site: "" })} selectSite={site => change({ site })} />
+        </fieldset>
+        <nav className="queue-tabs" aria-label="Review queues">
+            {groups.map(group => <button key={group} aria-pressed={query.group === group}
+                disabled={busy} onClick={() => { if (group !== query.group) change({ group }); }}>
+                {queueLabels[group]} <span>{page?.counts[group] ?? "…"}</span>
+            </button>)}
+        </nav>
+        {notice && <div role="status" className="queue-notice"><strong>{notice.message}</strong>
+            {!!notice.skipped?.length && <ul>{notice.skipped.map(text => <li key={text}>{text}</li>)}</ul>}
+        </div>}
+        <section className="queue-panel" aria-label={queueLabels[query.group]} aria-busy={!page && !error}>
+            <h2>{queueLabels[query.group]}</h2>
+            {!page && !error && <p role="status">Loading sessions…</p>}
+            {page && count === 0 && <div className="queue-empty">
+                <p>{emptyMessage[query.group]}.</p>
+                {query.group === "exceptions" && <button onClick={() => change({ group: "ready" })}>View ready to approve</button>}
+            </div>}
+            {page && count > 0 && query.page <= pages && <>
+                <ReviewQueue key={JSON.stringify(query)} rows={page.rows} group={query.group} asOf={page.asOf}
+                    busy={busy} submit={submit} notify={setNotice} refreshAuth={refreshAuth} />
+                {pages > 1 && <div className="queue-pages" aria-label="Session pages">
+                    <button disabled={busy || query.page === 1} onClick={() => change({ page: query.page - 1 })}>Previous</button>
+                    <span>Page {query.page} of {pages}</span>
+                    <button disabled={busy || query.page === pages} onClick={() => change({ page: query.page + 1 })}>Next</button>
+                </div>}
+            </>}
+        </section>
+        <details className="queue-finances" onToggle={e => setShowTotals(e.currentTarget.open)}>
+            <summary>Financial summary</summary>
+            {showTotals && <FinancialSummary key={query.client + query.site} client={query.client} site={query.site} refreshAuth={refreshAuth} />}
+        </details>
+    </section>;
 }

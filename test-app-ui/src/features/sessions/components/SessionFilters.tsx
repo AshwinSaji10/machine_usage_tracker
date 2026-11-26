@@ -1,6 +1,8 @@
 import type { useSessionFilters } from "../useSessionFilters";
 
-type Filters = Omit<ReturnType<typeof useSessionFilters>, "visible">;
+type Filters = Omit<ReturnType<typeof useSessionFilters>, "visible" | "selectSite"> & {
+    selectSite: (site: string) => void;
+};
 
 export function SessionFilters({ client, site, clients, sites, selectClient, selectSite }: Filters) {
     return (

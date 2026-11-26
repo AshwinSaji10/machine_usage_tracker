@@ -1,0 +1,95 @@
+import { useState } from "react";
+import type { SubmitAction } from "../../../hooks/useLiveWorkspace";
+import { duration, stamp } from "../../../lib/time";
+import { approveSelected, reviewSession } from "../../../services/supervisor.service";
+import type { ApprovalItem, QueueGroup, QueueRow } from "../../../services/supervisor.service";
+import { QueueDetails } from "./QueueDetails";
+
+export type ApprovalNotice = { message: string; skipped?: string[] };
+
+function exceptionReason(row: QueueRow) {
+    const reasons = (row.flags ?? []).map(flag => flag.replaceAll("_", " "));
+    if (row.stoppedAt && !row.priced) reasons.push("missing pricing");
+    if (row.lastAction === "correct") reasons.push("corrected stop time");
+    if (row.lastAction === "late_device_stop") reasons.push("late device stop");
+    return reasons.length ? reasons.join(" · ") : "Individual review required";
+}
+
+export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAuth }: {
+    rows: QueueRow[];
+    group: QueueGroup;
+    asOf: string;
+    busy: boolean;
+    submit: SubmitAction;
+    notify: (notice: ApprovalNotice) => void;
+    refreshAuth: () => void;
+}) {
+    const [selected, setSelected] = useState<ApprovalItem[]>([]);
+    const [open, setOpen] = useState("");
+    const chosen = rows.filter(row => selected.some(item => item.id === row.id && item.revision === row.revision));
+    if (chosen.length !== selected.length) setSelected(chosen.map(({ id, revision }) => ({ id, revision })));
+    if (open && !rows.some(row => row.id === open)) setOpen("");
+
+    function toggle(row: QueueRow, checked: boolean) {
+        setSelected(previous => checked
+            ? [...previous, { id: row.id, revision: row.revision }]
+            : previous.filter(item => item.id !== row.id));
+    }
+
+    function bulkApprove() {
+        if (!chosen.length || !window.confirm(`Approve ${chosen.length} selected session${chosen.length === 1 ? "" : "s"}?`)) return;
+        void submit(async () => {
+            const results = await approveSelected(chosen.map(({ id, revision }) => ({ id, revision })));
+            const skipped = results.filter(result => !result.approved).map(result => {
+                const row = chosen.find(item => item.id === result.id)!;
+                return `${row.machineName} · ${row.assetCode} · ${stamp(row.startedAt)} — ${result.reason}`;
+            });
+            const approved = results.length - skipped.length;
+            notify({ message: `${approved} of ${results.length} approved.`, skipped });
+            setSelected([]);
+        });
+    }
+
+    const submitDetail: SubmitAction = action => submit(async () => {
+        await action();
+        setOpen("");
+        notify({ message: "Session review saved." });
+    });
+
+    return <>
+        {group === "ready" && rows.length > 0 && <div className="queue-bulk">
+            <label><input type="checkbox" checked={chosen.length === rows.length}
+                ref={element => { if (element) element.indeterminate = chosen.length > 0 && chosen.length < rows.length; }}
+                disabled={busy} onChange={e => setSelected(e.target.checked ? rows.map(({ id, revision }) => ({ id, revision })) : [])} />
+                Select this page</label>
+            <button className="primary" disabled={busy || !chosen.length} onClick={bulkApprove}>Approve selected ({chosen.length})</button>
+        </div>}
+        <ul className="queue-list">{rows.map(row => {
+            const expanded = open === row.id;
+            return <li key={row.id}>
+                <div className="queue-row">
+                    {group === "ready" && <input type="checkbox" aria-label={`Select ${row.machineName}, ${stamp(row.startedAt)}`}
+                        checked={chosen.some(item => item.id === row.id)} disabled={busy}
+                        onChange={e => toggle(row, e.target.checked)} />}
+                    <div className="queue-description">
+                        <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
+                        <p>{row.clientName} / {row.siteName} · {stamp(row.startedAt)}</p>
+                        {group === "exceptions" && <p className="queue-warning">{exceptionReason(row)}</p>}
+                        {!row.stoppedAt && <p>Running · {duration(Date.parse(asOf) - Date.parse(row.startedAt))}</p>}
+                        {group === "reviewed" && <p className="queue-outcome">{row.status}</p>}
+                    </div>
+                    <div className="queue-actions">
+                        <button aria-expanded={expanded} onClick={() => setOpen(expanded ? "" : row.id)}>
+                            {expanded ? "Close" : "Details"}
+                        </button>
+                        {group === "ready" && <button disabled={busy} onClick={() => void submit(async () => {
+                            await reviewSession(row.id, { action: "approve", revision: row.revision, reason: null, stoppedAt: null });
+                            notify({ message: `Approved ${row.machineName} · ${row.assetCode}.` });
+                        })}>Approve</button>}
+                    </div>
+                </div>
+                {expanded && <QueueDetails key={row.id} id={row.id} busy={busy} submit={submitDetail} refreshAuth={refreshAuth} />}
+            </li>;
+        })}</ul>
+    </>;
+}
