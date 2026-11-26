@@ -1,4 +1,4 @@
-package api_test
+package operator_test
 
 import (
 	"errors"
@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"collectionmanager/internal/modules/internal/testutil"
 	"collectionmanager/internal/schema"
 	"collectionmanager/internal/store"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func TestHospitalTracking(t *testing.T) {
-	ctx, db := testDB(t)
+	ctx, db := testutil.Database(t)
 	s := store.New(db)
 	if err := s.Initialize(ctx); err != nil {
 		t.Fatal(err)

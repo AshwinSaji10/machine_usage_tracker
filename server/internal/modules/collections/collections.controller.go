@@ -1,27 +1,31 @@
-package api
+package collections
 
 import (
-	"encoding/json"
 	"net/http"
 
+	"collectionmanager/internal/httpapi"
+	"collectionmanager/internal/schema"
 	"collectionmanager/internal/store"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
+type controller struct{ store *store.Store }
+
+func (c *controller) list(_ *http.Request) (int, any, error) {
+	return 200, schema.Collections(), nil
+}
+
 type recordEndpoint func(*http.Request, store.Records, bson.ObjectID) (int, any, error)
 
-func (a *api) withRecords(handle recordEndpoint) endpoint {
+func (c *controller) withRecords(handle recordEndpoint) httpapi.Endpoint {
 	return func(r *http.Request) (int, any, error) {
-		records, err := a.store.Records(r.Context(), r.PathValue("name"))
+		records, err := c.store.Records(r.Context(), r.PathValue("name"))
 		if err != nil {
 			return 0, nil, err
 		}
-		var id bson.ObjectID
-		if raw := r.PathValue("id"); raw != "" {
-			id, err = bson.ObjectIDFromHex(raw)
-			if err != nil {
-				return 0, nil, problem{400, "Invalid record ID."}
-			}
+		id, err := recordID(r.PathValue("id"))
+		if err != nil {
+			return 0, nil, err
 		}
 		return handle(r, records, id)
 	}
@@ -39,14 +43,6 @@ func getRecord(_ *http.Request, records store.Records, id bson.ObjectID) (int, a
 
 func deleteRecord(_ *http.Request, records store.Records, id bson.ObjectID) (int, any, error) {
 	return 204, nil, records.Delete(id)
-}
-
-func readRecord(r *http.Request) (map[string]json.RawMessage, error) {
-	var doc map[string]json.RawMessage
-	if err := decode(r, &doc); err != nil {
-		return nil, err
-	}
-	return doc, nil
 }
 
 func insertRecord(r *http.Request, records store.Records, _ bson.ObjectID) (int, any, error) {

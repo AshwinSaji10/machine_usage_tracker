@@ -1,24 +1,20 @@
-package api_test
+package collections
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"collectionmanager/internal/api"
+	"collectionmanager/internal/modules/internal/testutil"
 	"collectionmanager/internal/schema"
 	"collectionmanager/internal/store"
-
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -34,7 +30,7 @@ func request(t *testing.T, h http.Handler, method, path, body string, want int) 
 }
 
 func TestSchemaIsReadOnly(t *testing.T) {
-	h := api.LegacyTestHandler(store.New(nil))
+	h := legacyTestHandler(store.New(nil))
 	base := "/api/collections"
 	body := request(t, h, "GET", base, "", 200)
 	expected, err := json.Marshal(schema.Collections())
@@ -48,35 +44,19 @@ func TestSchemaIsReadOnly(t *testing.T) {
 	request(t, h, "GET", base+"/_manager/records", "", 400)
 }
 
-func testDB(t *testing.T) (context.Context, *mongo.Database) {
-	t.Helper()
-	uri := os.Getenv("MONGODB_TEST_URI")
-	if uri == "" {
-		t.Skip("set MONGODB_TEST_URI to run against MongoDB")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
-	client, err := mongo.Connect(options.Client().ApplyURI(uri))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { client.Disconnect(ctx) })
-	db := client.Database("collection_manager_test_" + bson.NewObjectID().Hex())
-	t.Cleanup(func() {
-		if err := db.Drop(ctx); err != nil {
-			t.Error(err)
-		}
-	})
-	return ctx, db
+func TestLegacyRoutesAreNotPublished(t *testing.T) {
+	h := api.New(store.New(nil))
+	request(t, h, "GET", "/api/collections", "", 404)
+	request(t, h, "POST", "/api/collections/users/records", "{}", 404)
 }
 
 func TestMongoCRUD(t *testing.T) {
-	ctx, db := testDB(t)
+	ctx, db := testutil.Database(t)
 	storage := store.New(db)
 	if err := storage.Initialize(ctx); err != nil {
 		t.Fatal(err)
 	}
-	h := api.LegacyTestHandler(storage)
+	h := legacyTestHandler(storage)
 	records := "/api/collections/users/records"
 	request(t, h, "POST", records, `{"name":"A"}`, 400)
 	request(t, h, "POST", records, `{"name":"A","email":"a","phone_number":123}`, 400)
@@ -148,7 +128,7 @@ func TestMongoCRUD(t *testing.T) {
 }
 
 func TestUpgradeExistingDatabase(t *testing.T) {
-	ctx, db := testDB(t)
+	ctx, db := testutil.Database(t)
 	users := db.Collection("users")
 	if _, err := db.Collection("_manager").InsertOne(ctx, bson.M{"_id": "initialized", "version": 2}); err != nil {
 		t.Fatal(err)
@@ -166,7 +146,7 @@ func TestUpgradeExistingDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := api.LegacyTestHandler(storage)
+	h := legacyTestHandler(storage)
 	doc := request(t, h, "GET", "/api/collections/users/records/"+id.Hex(), "", 200)
 	if !strings.Contains(doc, `"phone_number":"+01 234"`) || strings.Contains(doc, `"phone":`) {
 		t.Fatal(doc)
@@ -194,7 +174,7 @@ func TestUpgradeExistingDatabase(t *testing.T) {
 }
 
 func TestConflictingLegacyValuesSurviveRestart(t *testing.T) {
-	ctx, db := testDB(t)
+	ctx, db := testutil.Database(t)
 	users := db.Collection("users")
 	id := bson.NewObjectID()
 	original := bson.M{"_id": id, "name": "A", "email": "a", "phone": "123", "phone_number": "456"}
@@ -213,12 +193,12 @@ func TestConflictingLegacyValuesSurviveRestart(t *testing.T) {
 }
 
 func TestRoleAssignments(t *testing.T) {
-	ctx, db := testDB(t)
+	ctx, db := testutil.Database(t)
 	storage := store.New(db)
 	if err := storage.Initialize(ctx); err != nil {
 		t.Fatal(err)
 	}
-	h := api.LegacyTestHandler(storage)
+	h := legacyTestHandler(storage)
 	const permissions = "/api/collections/permissions/records"
 	const roles = "/api/collections/roles/records"
 	const users = "/api/collections/users/records"

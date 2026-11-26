@@ -1,4 +1,4 @@
-package api_test
+package supervisor_test
 
 import (
 	"errors"
@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"collectionmanager/internal/modules/internal/testutil"
 	"collectionmanager/internal/schema"
 	"collectionmanager/internal/store"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func TestSupervisorQueueAndApprovals(t *testing.T) {
-	ctx, db := testDB(t)
+	ctx, db := testutil.Database(t)
 	s := store.New(db)
 	client, site, other := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
 	supervisor := store.Identity{ID: bson.NewObjectID(), Grants: []store.Grant{{Permission: store.ReviewPermission, Scope: "site", Target: site}}}

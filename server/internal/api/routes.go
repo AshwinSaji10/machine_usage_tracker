@@ -3,19 +3,23 @@ package api
 import (
 	"net/http"
 
+	"collectionmanager/internal/modules/auth"
+	"collectionmanager/internal/modules/billing"
+	"collectionmanager/internal/modules/catalog"
+	"collectionmanager/internal/modules/maintenance"
+	"collectionmanager/internal/modules/operator"
+	"collectionmanager/internal/modules/supervisor"
 	"collectionmanager/internal/store"
 )
 
-type api struct{ store *store.Store }
-
 func New(storage *store.Store) http.Handler {
-	a := &api{store: storage}
 	mux := http.NewServeMux()
-	a.authRoutes(mux)
-	a.operatorRoutes(mux)
-	a.supervisorRoutes(mux)
-	a.billingRoutes(mux)
-	a.maintenanceRoutes(mux)
-	a.catalogRoutes(mux)
+	access := auth.NewSessions(storage)
+	access.RegisterRoutes(mux)
+	operator.RegisterRoutes(mux, storage, access)
+	supervisor.RegisterRoutes(mux, storage, access)
+	billing.RegisterRoutes(mux, storage, access)
+	maintenance.RegisterRoutes(mux, storage, access)
+	catalog.RegisterRoutes(mux, storage, access)
 	return http.NewCrossOriginProtection().Handler(mux)
 }

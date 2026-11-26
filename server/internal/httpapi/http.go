@@ -1,4 +1,4 @@
-package api
+package httpapi
 
 import (
 	"context"
@@ -18,18 +18,24 @@ type problem struct {
 	message string
 }
 
-func (p problem) Error() string { return p.message }
-func invalid(err error) error   { return problem{400, err.Error()} }
+func (p problem) Error() string              { return p.message }
+func Error(status int, message string) error { return problem{status, message} }
 
-type endpoint func(*http.Request) (int, any, error)
+type Endpoint func(*http.Request) (int, any, error)
 
-func serve(handle endpoint) http.HandlerFunc {
+func Serve(handle Endpoint) http.HandlerFunc {
+	return WithResponse(func(_ http.ResponseWriter, r *http.Request) (int, any, error) {
+		return handle(r)
+	})
+}
+
+func WithResponse(handle func(http.ResponseWriter, *http.Request) (int, any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-		status, body, err := handle(r.WithContext(ctx))
+		status, body, err := handle(w, r.WithContext(ctx))
 		if err != nil {
 			p := problem{500, "Database operation failed. Check the server log."}
 			var known problem
@@ -65,20 +71,14 @@ func serve(handle endpoint) http.HandlerFunc {
 	}
 }
 
-func decode(r *http.Request, dest any) error {
+func Decode(r *http.Request, dest any) error {
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if err := d.Decode(dest); err != nil {
-		return invalid(fmt.Errorf("invalid JSON: %w", err))
+		return Error(400, fmt.Sprintf("invalid JSON: %v", err))
 	}
 	if err := d.Decode(new(any)); err != io.EOF {
 		return problem{400, "Send one JSON object."}
 	}
 	return nil
-}
-
-func withResponse(handle func(http.ResponseWriter, *http.Request) (int, any, error)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		serve(func(r *http.Request) (int, any, error) { return handle(w, r) })(w, r)
-	}
 }
