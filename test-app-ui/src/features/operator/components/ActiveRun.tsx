@@ -2,6 +2,7 @@ import type { Language } from "../../../auth/session";
 import { duration } from "../../../lib/time";
 import type { OperatorRow } from "../../../services/session.types";
 import { operatorTime } from "../operatorTime";
+import { SlideToConfirm } from "./SlideToConfirm";
 
 export function ActiveRun({
     active,
@@ -27,9 +28,13 @@ export function ActiveRun({
             <output className="timer" aria-label={ml ? "പ്രവർത്തന സമയം" : "Elapsed time"}>
                 {duration(now - Date.parse(active.startedAt))}
             </output>
-            <button className="stop action" disabled={busy} onClick={onStop}>
-                {ml ? "നിർത്തുക" : "Stop"}
-            </button>
+            <SlideToConfirm
+                key={active.id}
+                action="stop"
+                label={ml ? "നിർത്താൻ സ്ലൈഡ് ചെയ്യുക" : "Slide to stop"}
+                disabled={busy}
+                onConfirm={onStop}
+            />
         </>
     );
 }

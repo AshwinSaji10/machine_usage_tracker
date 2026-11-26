@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { Language } from "../../../auth/session";
 import type { Machine } from "../../../services/operator.service";
 import Scanner from "./Scanner";
+import { SlideToConfirm } from "./SlideToConfirm";
 
 export function MachineSelection({
     catalog,
@@ -104,13 +105,13 @@ export function MachineSelection({
                     <button onClick={onRetry}>{ml ? "വീണ്ടും ശ്രമിക്കുക" : "Retry"}</button>
                 </p>
             )}
-            <button
-                className="primary action"
+            <SlideToConfirm
+                key={selected}
+                action="start"
+                label={ml ? "ആരംഭിക്കാൻ സ്ലൈഡ് ചെയ്യുക" : "Slide to start"}
                 disabled={!machine || busy || !ready || scanning || storageError}
-                onClick={() => machine && onStart(machine)}
-            >
-                {ml ? "ആരംഭിക്കുക" : "Start"}
-            </button>
+                onConfirm={() => machine && onStart(machine)}
+            />
         </>
     );
 }

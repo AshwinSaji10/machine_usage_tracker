@@ -23,7 +23,43 @@ label { display: grid; gap: 6px; font-weight: 600; }
 input, select { width: 100%; max-width: 100%; background: white; color: #172e27; font-weight: 450; }
 .primary, .stop { background: #116249; color: white; border-color: transparent; }
 .stop { background: #a93429; }
-.action { min-height: 60px; font-size: 1.2rem; }
+.run-slide {
+    position: relative;
+    display: grid;
+    min-height: 60px;
+    align-items: center;
+    border-radius: 12px;
+    padding: 6px 16px 6px 64px;
+    text-align: center;
+    font-weight: 600;
+    user-select: none;
+}
+.run-slide:has(:disabled) { opacity: .5; }
+.run-slide:has(:focus-visible) { outline: 3px solid #2477b4; outline-offset: 3px; }
+.run-slide-path {
+    position: absolute;
+    inset: 0 54px 0 6px;
+    pointer-events: none;
+}
+.run-slide-handle {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid #acbdb4;
+    border-radius: 8px;
+    background: white;
+    color: #172e27;
+    font-size: 1.5rem;
+    pointer-events: auto;
+    touch-action: pan-y;
+    cursor: grab;
+}
+.run-slide-handle:active { cursor: grabbing; }
+.run-slide:has(:disabled) .run-slide-handle, .run-slide input { pointer-events: none; }
 .scan { border: 2px dashed #729287; background: #f5faf5; }
 .timer { font: 600 clamp(2.3rem, 10vw, 4rem)/1.3 ui-monospace, monospace; }
 .asset, .logs span { font-family: ui-monospace, monospace; }
