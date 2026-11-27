@@ -16,6 +16,10 @@ export default function App() {
         document.documentElement.lang = lang;
     }, [lang]);
 
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [view]);
+
     return (
         <div className="operator-app">
             <AppHeader
@@ -36,7 +40,7 @@ export default function App() {
                 ) : !user ? (
                     <LoginScreen lang={lang} onLogin={accept} />
                 ) : (
-                    <WorkspaceContent user={user} view={view} lang={lang} refreshAuth={refresh} />
+                    <WorkspaceContent key={user.id} user={user} view={view} lang={lang} refreshAuth={refresh} />
                 )}
             </main>
         </div>

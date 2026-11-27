@@ -1,10 +1,13 @@
 import { useCallback, useState } from "react";
 import type { Language } from "../../../auth/session";
-import type { Machine } from "../../../services/operator.service";
-import Scanner from "./Scanner";
+import { fetchMachineByCode, type Machine } from "../../../services/operator.service";
+import { findByAssetCode, parseAssetCode } from "../parseAssetCode";
+import { MachineListModal } from "./MachineListModal";
+import { ScanQrModal } from "./ScanQrModal";
 import { SlideToConfirm } from "./SlideToConfirm";
 
 export function MachineSelection({
+    userId,
     catalog,
     catalogState,
     selected,
@@ -16,6 +19,7 @@ export function MachineSelection({
     onStart,
     onRetry,
 }: {
+    userId: string;
     catalog: Machine[];
     catalogState: "loading" | "ready" | "error";
     ready: boolean;
@@ -28,69 +32,119 @@ export function MachineSelection({
     onRetry: () => void;
 }) {
     const ml = lang === "ml";
-    const [scanning, setScanning] = useState(false);
-    const [notice, setNotice] = useState<"unknown" | "camera" | null>(null);
-    const machine = catalog.find((item) => item.id === selected);
-    const scanned = useCallback(
-        (text: string) => {
-            const found = catalog.find((m) => m.assetCode === text.trim());
-            onSelect(found?.id ?? "");
-            setNotice(found ? null : "unknown");
-            setScanning(false);
+    const [scanOpen, setScanOpen] = useState(false);
+    const [listOpen, setListOpen] = useState(false);
+    const [notice, setNotice] = useState("");
+    const [extra, setExtra] = useState<Machine | null>(null);
+    const [resolving, setResolving] = useState(false);
+
+    const machines =
+        extra && !catalog.some((item) => item.id === extra.id) ? [...catalog, extra] : catalog;
+    const machine = machines.find((item) => item.id === selected);
+    const catalogReady = catalogState === "ready" && catalog.length > 0;
+
+    const acceptMachine = useCallback(
+        (found: Machine) => {
+            setExtra(found);
+            onSelect(found.id);
+            setNotice("");
+            setScanOpen(false);
+            setListOpen(false);
+            setResolving(false);
         },
-        [catalog, onSelect]
+        [onSelect],
     );
-    const cameraFailure = useCallback(() => {
-        setScanning(false);
-        setNotice("camera");
-    }, []);
+
+    const unknownNotice = useCallback(
+        (code: string) => {
+            const assigned = catalog.map((item) => item.assetCode).filter(Boolean);
+            if (ml) {
+                return assigned.length
+                    ? `QR (${code}) നിങ്ങളുടെ മെഷീനുകളിലില്ല. ലഭ്യം: ${assigned.join(", ")}.`
+                    : `അജ്ഞാത QR (${code}). പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.`;
+            }
+            return assigned.length
+                ? `QR (${code}) is not one of your assigned machines (${assigned.join(", ")}).`
+                : `Unknown QR code (${code}). Choose a machine from the list.`;
+        },
+        [catalog, ml],
+    );
+
+    const scanned = useCallback(
+        async (text: string) => {
+            const code = parseAssetCode(text);
+            if (!code) {
+                setNotice(ml ? "QR കോഡ് ശൂന്യമാണ്." : "QR code was empty.");
+                return;
+            }
+            const local = findByAssetCode(catalog, code);
+            if (local) {
+                acceptMachine(local);
+                return;
+            }
+            setResolving(true);
+            setScanOpen(false);
+            try {
+                const remote = await fetchMachineByCode(userId, code);
+                acceptMachine(remote);
+            } catch {
+                setResolving(false);
+                setNotice(unknownNotice(code));
+            }
+        },
+        [acceptMachine, catalog, ml, unknownNotice, userId],
+    );
+
     return (
         <>
             <h2>{ml ? "മെഷീൻ തിരഞ്ഞെടുക്കുക" : "Choose a machine"}</h2>
-            {scanning ? (
-                <Scanner ml={ml} onCode={scanned} onFailure={cameraFailure} onCancel={() => setScanning(false)} />
-            ) : (
-                <button
-                    className="scan"
-                    disabled={!catalog.length}
-                    onClick={() => {
-                        setScanning(true);
-                        setNotice(null);
-                    }}
-                >
-                    {ml ? "QR കോഡ് സ്കാൻ ചെയ്യുക" : "Scan QR code"}
-                </button>
-            )}
-            {notice && (
-                <p role="alert">
-                    {notice === "unknown"
-                        ? ml
-                            ? "ഈ QR കോഡ് രജിസ്റ്റർ ചെയ്തിട്ടില്ല. പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക."
-                            : "Unknown QR code. Select a registered machine below."
-                        : ml
-                        ? "ക്യാമറ ലഭ്യമല്ല. പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക."
-                        : "Camera unavailable. Allow camera access on HTTPS or localhost, or use the dropdown."}
+            {machine && (
+                <p>
+                    {ml ? "തിരഞ്ഞെടുത്തത്:" : "Selected:"} {machine.name} · {machine.assetCode}
+                    {machine.siteName ? ` · ${machine.siteName}` : ""}
                 </p>
             )}
-            <label>
-                {ml ? "മെഷീൻ പട്ടിക" : "Machine list"}
-                <select
-                    value={selected}
-                    disabled={!catalog.length}
-                    onChange={(e) => {
-                        onSelect(e.target.value);
-                        setScanning(false);
-                        setNotice(null);
-                    }}
-                >
-                    <option value="">{ml ? "മെഷീൻ തിരഞ്ഞെടുക്കുക" : "Select a machine"}</option>
-                    {catalog.map((m) => (
-                        <option key={m.id} value={m.id}>
-                            {m.name} · {m.assetCode}
-                        </option>
-                    ))}
-                </select>
-            </label>
+            {catalogReady && !resolving && (
+                <div className="machine-actions">
+                    <button
+                        className="scan"
+                        type="button"
+                        onClick={() => {
+                            setScanOpen(true);
+                            setNotice("");
+                        }}
+                    >
+                        {ml ? "QR കോഡ് സ്കാൻ ചെയ്യുക" : "Scan QR code"}
+                    </button>
+                    <button
+                        type="button"
+                        className="text-action"
+                        onClick={() => {
+                            setListOpen(true);
+                            setNotice("");
+                        }}
+                    >
+                        {ml ? "പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക" : "Choose from list"}
+                    </button>
+                </div>
+            )}
+            {scanOpen && (
+                <ScanQrModal
+                    ml={ml}
+                    onCode={(code) => void scanned(code)}
+                    onClose={() => setScanOpen(false)}
+                />
+            )}
+            {listOpen && (
+                <MachineListModal
+                    ml={ml}
+                    catalog={catalog}
+                    onSelect={acceptMachine}
+                    onClose={() => setListOpen(false)}
+                />
+            )}
+            {resolving && <p role="status">{ml ? "മെഷീൻ കണ്ടെത്തുന്നു…" : "Looking up machine…"}</p>}
+            {notice && <p role="alert">{notice}</p>}
             {catalogState === "loading" && <p role="status">{ml ? "ലോഡ് ചെയ്യുന്നു…" : "Loading machines…"}</p>}
             {catalogState === "ready" && !catalog.length && (
                 <p>
@@ -102,14 +156,16 @@ export function MachineSelection({
             {catalogState === "error" && (
                 <p role="alert">
                     {ml ? "പട്ടിക ലഭ്യമല്ല." : "Could not load machines."}{" "}
-                    <button onClick={onRetry}>{ml ? "വീണ്ടും ശ്രമിക്കുക" : "Retry"}</button>
+                    <button type="button" onClick={onRetry}>
+                        {ml ? "വീണ്ടും ശ്രമിക്കുക" : "Retry"}
+                    </button>
                 </p>
             )}
             <SlideToConfirm
                 key={selected}
                 action="start"
                 label={ml ? "ആരംഭിക്കാൻ സ്ലൈഡ് ചെയ്യുക" : "Slide to start"}
-                disabled={!machine || busy || !ready || scanning || storageError}
+                disabled={!machine || busy || !ready || scanOpen || listOpen || resolving || storageError}
                 onConfirm={() => machine && onStart(machine)}
             />
         </>

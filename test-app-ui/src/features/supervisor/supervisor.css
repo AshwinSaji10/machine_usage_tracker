@@ -1,8 +1,5 @@
-.work-area:has(.supervisor) { width: min(100%, 920px); }
-.supervisor > h1 + p, .queue-description p { color: #50645a; font-size: .9rem; }
-.queue-filters, .supervisor .queue-tabs { display: grid; gap: 10px; margin: 20px 0; }
-.queue-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.supervisor .queue-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.queue-description p { color: #50645a; font-size: .9rem; }
+.supervisor .queue-tabs { display: grid; gap: 10px; margin: 20px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .queue-tabs button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
 .queue-tabs span { border-radius: 16px; background: #486b591a; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .queue-tabs [aria-pressed=true] span { background: #ffffff2b; }
@@ -28,5 +25,4 @@
 .queue-actions { flex-wrap: wrap; }
 @media (max-width: 640px) {
     .supervisor .queue-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .queue-filters { grid-template-columns: minmax(0, 1fr); }
 }

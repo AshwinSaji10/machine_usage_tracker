@@ -4,7 +4,7 @@ import type { Machine } from "../../services/operator.service";
 import { cachedUsage, enqueue } from "./deviceUsage";
 import { synchronize } from "./sync";
 
-export function useOperatorUsage(userId: string, attempt: number, refreshAuth: () => void) {
+export function useOperatorUsage(userId: string, attempt: number, refreshAuth: () => void, enabled = true) {
     const [device, setDevice] = useState<Awaited<ReturnType<typeof cachedUsage>> | null>(null);
     const [connected, setConnected] = useState(false);
     const [storageError, setStorageError] = useState(false);
@@ -13,6 +13,7 @@ export function useOperatorUsage(userId: string, attempt: number, refreshAuth: (
     const flush = useRef<() => void>(() => {});
     const active = device?.rows.find((run) => !run.stoppedAt);
     useEffect(() => {
+        if (!enabled) return;
         const controller = new AbortController();
         let syncing = false;
         const sync = async () => {
@@ -52,11 +53,12 @@ export function useOperatorUsage(userId: string, attempt: number, refreshAuth: (
             clearInterval(interval);
             window.removeEventListener("online", sync);
         };
-    }, [userId, attempt, refreshAuth]);
+    }, [userId, attempt, refreshAuth, enabled]);
     useEffect(() => {
+        if (!enabled) return;
         const tick = window.setInterval(() => setNow(Date.now()), active ? 1000 : 60000);
         return () => window.clearInterval(tick);
-    }, [active]);
+    }, [active, enabled]);
     async function changeRun(machine?: Machine) {
         if (busy || (!active && !machine)) return;
         setBusy(true);

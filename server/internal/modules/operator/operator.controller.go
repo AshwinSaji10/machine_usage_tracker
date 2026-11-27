@@ -45,3 +45,11 @@ func (c *controller) machines(r *http.Request, user store.Identity) (int, any, e
 	machines, err := c.store.Machines(r.Context(), user)
 	return 200, machines, err
 }
+
+func (c *controller) machineByCode(r *http.Request, user store.Identity) (int, any, error) {
+	if !slices.Contains(user.Permissions, store.OperatePermission) {
+		return 0, nil, httpapi.Error(403, "No operator workspace assigned.")
+	}
+	machine, err := c.store.MachineByCode(r.Context(), user, r.URL.Query().Get("code"))
+	return 200, machine, err
+}

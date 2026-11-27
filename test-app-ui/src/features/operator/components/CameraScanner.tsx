@@ -1,15 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { IScannerControls } from "@zxing/browser";
 
-export default function Scanner({
+export function CameraScanner({
     onCode,
     onFailure,
-    onCancel,
     ml,
 }: {
     onCode: (code: string) => void;
     onFailure: () => void;
-    onCancel: () => void;
     ml: boolean;
 }) {
     const preview = useRef<HTMLVideoElement>(null);
@@ -51,12 +49,10 @@ export default function Scanner({
             stop();
         };
     }, [onCode, onFailure]);
+
     return (
         <div className="scanner">
             <video ref={preview} muted autoPlay playsInline aria-label={ml ? "ക്യാമറ" : "Camera preview"} />
-            <button type="button" onClick={onCancel}>
-                {ml ? "സ്കാൻ റദ്ദാക്കുക" : "Cancel scan"}
-            </button>
         </div>
     );
 }

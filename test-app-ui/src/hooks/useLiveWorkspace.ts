@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { HttpError } from "../lib/http";
 
-export function useLiveWorkspace<T>(fetchSnapshot: (signal: AbortSignal) => Promise<T>, refreshAuth: () => void) {
+export function useLiveWorkspace<T>(
+    fetchSnapshot: (signal: AbortSignal) => Promise<T>,
+    refreshAuth: () => void,
+    active = true,
+) {
     const [data, setData] = useState<T>();
     const [receivedAt, setReceivedAt] = useState("");
     const [error, setError] = useState("");
@@ -10,6 +14,7 @@ export function useLiveWorkspace<T>(fetchSnapshot: (signal: AbortSignal) => Prom
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
+        if (!active) return;
         const controller = new AbortController();
         let loading = false;
         async function load() {
@@ -35,7 +40,7 @@ export function useLiveWorkspace<T>(fetchSnapshot: (signal: AbortSignal) => Prom
             controller.abort();
             clearInterval(timer);
         };
-    }, [fetchSnapshot, revision, refreshAuth]);
+    }, [fetchSnapshot, revision, refreshAuth, active]);
 
     async function submit(action: () => Promise<unknown>) {
         if (busy) return;

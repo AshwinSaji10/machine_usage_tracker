@@ -3,10 +3,11 @@ import { HttpError } from "../../lib/http";
 import { machineCatalog } from "./sync";
 import type { Machine } from "../../services/operator.service";
 
-export function useMachineCatalog(userId: string, attempt: number, refreshAuth: () => void) {
+export function useMachineCatalog(userId: string, attempt: number, refreshAuth: () => void, active = true) {
     const [catalog, setCatalog] = useState<Machine[]>([]);
     const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading");
     useEffect(() => {
+        if (!active) return;
         const controller = new AbortController();
         const reload = () =>
             machineCatalog(userId, controller.signal)
@@ -28,6 +29,6 @@ export function useMachineCatalog(userId: string, attempt: number, refreshAuth: 
             window.removeEventListener("online", reload);
             window.removeEventListener("focus", reload);
         };
-    }, [attempt, refreshAuth, userId]);
+    }, [attempt, refreshAuth, userId, active]);
     return { catalog, catalogState };
 }

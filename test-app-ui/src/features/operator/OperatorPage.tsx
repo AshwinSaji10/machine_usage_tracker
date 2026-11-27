@@ -11,10 +11,12 @@ export default function OperatorPage({
     user,
     lang,
     refreshAuth,
+    active: workspaceActive = true,
 }: {
     user: User;
     lang: Language;
     refreshAuth: () => void;
+    active?: boolean;
 }) {
     const ml = lang === "ml";
     const [attempt, setAttempt] = useState(0);
@@ -23,9 +25,10 @@ export default function OperatorPage({
         user.id,
         attempt,
         refreshAuth,
+        workspaceActive,
     );
     const { active, busy, connected, device, now, storageError, changeRun } =
-        useOperatorUsage(user.id, attempt, refreshAuth);
+        useOperatorUsage(user.id, attempt, refreshAuth, workspaceActive);
     return (
         <>
             <div className="work-heading">
@@ -47,6 +50,7 @@ export default function OperatorPage({
                     />
                 ) : (
                     <MachineSelection
+                        userId={user.id}
                         selected={selected}
                         onSelect={setSelected}
                         catalog={catalog}

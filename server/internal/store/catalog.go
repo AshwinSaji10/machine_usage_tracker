@@ -4,10 +4,12 @@ import (
 	"collectionmanager/internal/schema"
 	"context"
 	"errors"
+	"strings"
+	"time"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
-	"time"
 )
 
 type allocation struct {
@@ -76,4 +78,52 @@ func (s *Store) Machines(ctx context.Context, u Identity) ([]MachineOption, erro
 		}
 	}
 	return list, cur.Err()
+}
+
+func normalizeAssetCode(code string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(code)) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func (s *Store) MachineByCode(ctx context.Context, u Identity, code string) (MachineOption, error) {
+	needle := normalizeAssetCode(code)
+	if needle == "" {
+		return MachineOption{}, ErrRecordMissing
+	}
+	cur, err := s.db.Collection("machines").Find(ctx, bson.M{"machine_type_id": bson.M{"$exists": true}})
+	if err != nil {
+		return MachineOption{}, err
+	}
+	defer cur.Close(ctx)
+	for cur.Next(ctx) {
+		var m MachineOption
+		if err := cur.Decode(&m); err != nil {
+			return MachineOption{}, err
+		}
+		if normalizeAssetCode(m.AssetCode) != needle {
+			continue
+		}
+		a, err := s.allocation(ctx, m.ID, time.Now())
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return MachineOption{}, ErrRecordMissing
+		}
+		if err != nil {
+			return MachineOption{}, err
+		}
+		if !a.Site.Active || !a.Client.Active || !u.allows(OperatePermission, a.Client.ID, a.Site.ID) {
+			return MachineOption{}, ErrRecordMissing
+		}
+		m.SiteName = a.Site.Name
+		m.ClientName = a.Client.Name
+		return m, nil
+	}
+	if err := cur.Err(); err != nil {
+		return MachineOption{}, err
+	}
+	return MachineOption{}, ErrRecordMissing
 }

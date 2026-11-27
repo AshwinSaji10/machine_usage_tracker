@@ -17,14 +17,14 @@ const emptyMessage = {
     reviewed: "No reviewed sessions",
 };
 
-export default function SupervisorPage({ refreshAuth }: { refreshAuth: () => void }) {
+export default function SupervisorPage({ refreshAuth, active = true }: { refreshAuth: () => void; active?: boolean }) {
     const [query, setQuery] = useState<QueueQuery>({ group: "exceptions", page: 1, client: "", site: "" });
     const [notice, setNotice] = useState<ApprovalNotice | null>(null);
     const [showTotals, setShowTotals] = useState(false);
     const load = useCallback(async (signal: AbortSignal) => ({
         page: await fetchQueue(query, signal), query,
     }), [query]);
-    const { data, busy, error, submit } = useLiveWorkspace(load, refreshAuth);
+    const { data, busy, error, submit } = useLiveWorkspace(load, refreshAuth, active);
     const page = data?.query === query ? data.page : undefined;
     const count = page?.counts[query.group] ?? 0;
     const pages = page ? Math.max(1, Math.ceil(count / page.pageSize)) : 1;
@@ -38,7 +38,7 @@ export default function SupervisorPage({ refreshAuth }: { refreshAuth: () => voi
     const currentFilters = data?.page;
     return <section className="supervisor">
         <DashboardHeading title="Session review" asOf={page?.asOf ?? currentFilters?.asOf ?? ""} error={error} />
-        <fieldset className="queue-filters" disabled={busy} aria-label="Filter sessions">
+        <fieldset className="session-filters" disabled={busy} aria-label="Filter sessions">
             <SessionFilters client={query.client} site={query.site}
                 clients={new Map(currentFilters?.clients.map(item => [item.id, item.name]))}
                 sites={new Map(currentFilters?.sites.map(item => [item.id, item.name]))}

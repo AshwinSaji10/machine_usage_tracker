@@ -24,6 +24,11 @@ func TestOperatorAccess(t *testing.T) {
 	if err := json.Unmarshal(app.Request(t, "GET", machines, "", 200).Body.Bytes(), &list); err != nil || len(list) != 2 || list[0].AssetCode != "SC-001" {
 		t.Fatal("unexpected catalog", list, err)
 	}
+	var byCode store.MachineOption
+	if err := json.Unmarshal(app.Request(t, "GET", machines+"/by-code?code=sc-001", "", 200).Body.Bytes(), &byCode); err != nil || byCode.AssetCode != "SC-001" {
+		t.Fatal("by-code", byCode, err)
+	}
+	app.Request(t, "GET", machines+"/by-code?code=MISSING", "", 404)
 	if _, err := db.Collection("machines").DeleteMany(ctx, bson.M{}); err != nil {
 		t.Fatal(err)
 	}

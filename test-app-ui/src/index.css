@@ -1,8 +1,15 @@
 @import "tailwindcss";
-:root { font-family: Inter, "Nirmala UI", "Segoe UI", sans-serif; color: #172e27; background: #f2f5f1; font-synthesis: none; }
+:root {
+    --layout-max: 780px;
+    font-family: Inter, "Nirmala UI", "Segoe UI", sans-serif;
+    color: #172e27;
+    background: #f2f5f1;
+    font-synthesis: none;
+}
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
 body { margin: 0; }
-.topbar { background: #163a32; color: white; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px max(16px, calc((100% - 780px) / 2)); }
+.topbar { background: #163a32; color: white; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px max(16px, calc((100% - var(--layout-max)) / 2)); }
 .product { font-size: 1.16rem; font-weight: 720; letter-spacing: -.035em; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
 button, input, select { font: inherit; min-height: 48px; border: 1px solid #acbdb4; border-radius: 8px; padding: 9px 14px; }
@@ -11,12 +18,17 @@ button:hover { filter: brightness(.94); }
 button:disabled { opacity: .5; cursor: default; }
 .tools button { background: transparent; color: #fff; border-color: #769087; font-size: .88rem; }
 :focus-visible { outline: 3px solid #2477b4; outline-offset: 3px; }
-.work-area { width: min(100%, 650px); margin: 0 auto; padding: clamp(22px, 5vw, 48px) 16px; }
+.work-area { width: min(100%, var(--layout-max)); margin: 0 auto; padding: clamp(22px, 5vw, 48px) 16px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.8rem, 6vw, 2.65rem); font-weight: 680; line-height: 1.22; letter-spacing: -.045em; }
 h2 { font-size: 1.27rem; line-height: 1.4; font-weight: 660; }
 .work-heading { margin-bottom: 20px; }
 .work-heading p, .local-note, .logs p { color: #50645a; }
+.work-heading p { font-size: .9rem; }
+.session-filters { display: grid; gap: 10px; margin: 20px 0; padding: 0; border: 0; min-inline-size: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) {
+    .session-filters { grid-template-columns: minmax(0, 1fr); }
+}
 .work-card { background: #fff; border: 1px solid #cfdbd3; border-radius: 16px; padding: clamp(18px, 4vw, 32px); margin-bottom: 16px; display: grid; gap: 16px; box-shadow: 0 3px 12px #133c2910; }
 .login { max-width: 420px; margin: min(10vh,80px) auto; }
 label { display: grid; gap: 6px; font-weight: 600; }
@@ -69,10 +81,36 @@ input, select { width: 100%; max-width: 100%; background: white; color: #172e27;
 .logs p { font-size: .85rem; }
 .scanner { display: grid; gap: 8px; }
 .scanner video { width: 100%; max-height: 300px; background: #16251f; border-radius: 8px; }
+.scan-qr-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    border: 1px solid #cfdbd3;
+    border-radius: 16px;
+    padding: 0;
+    width: min(calc(100% - 32px), 420px);
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    background: #f7faf7;
+    color: inherit;
+}
+.scan-qr-modal::backdrop { background: #0f241c88; }
+.dialog-head, .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+.dialog-head { border-bottom: 1px solid #dbe2dd; }
+.dialog-foot { border-top: 1px solid #dbe2dd; justify-content: flex-end; }
+.dialog-body { display: grid; gap: 14px; padding: 16px; }
+.icon-button { min-height: 40px; padding: 6px 10px; }
+.qr-image-picker { display: grid; gap: 8px; }
+.qr-image-picker .scan { display: grid; place-items: center; min-height: 48px; cursor: pointer; padding: 12px; border-radius: 8px; }
+.qr-image-picker input[type=file] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+.machine-actions { display: grid; gap: 10px; }
+.machine-actions .text-action { background: transparent; border-color: transparent; text-decoration: underline; font-weight: 600; min-height: 40px; }
+.machine-picker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: min(50vh, 320px); overflow: auto; }
+.machine-picker-list button { width: 100%; display: grid; gap: 2px; text-align: left; }
+.machine-picker-list span { color: #50645a; font-size: .9rem; font-weight: 450; }
 [role=alert] { color: #942b22; }
 .work-area nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .work-area nav [aria-pressed=true] { background: #163a32; color: white; }
-.work-area > label { margin: 12px 0; }
 .work-card form { display: flex; flex-wrap: wrap; gap: 10px; }
 .work-card form label { flex: 1 1 210px; }
 .work-card details { overflow-wrap: anywhere; }
