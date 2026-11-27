@@ -26,3 +26,12 @@ func (c *controller) recordService(r *http.Request, u store.Identity) (int, any,
 	entry, err := c.store.Service(r.Context(), u, input.Machine, input.Notes)
 	return 201, entry, err
 }
+
+func (c *controller) serviceHistory(r *http.Request, u store.Identity) (int, any, error) {
+	id, err := bson.ObjectIDFromHex(r.PathValue("id"))
+	if err != nil {
+		return 0, nil, httpapi.Error(400, "Invalid machine ID.")
+	}
+	rows, err := c.store.ServiceHistory(r.Context(), u, id)
+	return 200, rows, err
+}

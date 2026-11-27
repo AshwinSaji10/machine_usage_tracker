@@ -7,8 +7,10 @@ import (
 	_ "time/tzdata"
 
 	"collectionmanager/internal/schema"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type MasterInput struct {
@@ -93,4 +95,44 @@ func (s *Store) CreateMaster(ctx context.Context, u Identity, kind string, in Ma
 		return id, ErrConflict
 	}
 	return id, err
+}
+
+func (s *Store) MachineTypes(ctx context.Context, u Identity) ([]schema.MachineType, error) {
+	if !u.allows(ManagePermission, bson.NilObjectID, bson.NilObjectID) {
+		return nil, ErrScope
+	}
+	cur, err := s.db.Collection("machine_types").Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "name", Value: 1}}))
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	out := []schema.MachineType{}
+	for cur.Next(ctx) {
+		var row schema.MachineType
+		if err := cur.Decode(&row); err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, cur.Err()
+}
+
+func (s *Store) SetMachineTypeServiceHours(ctx context.Context, u Identity, id bson.ObjectID, hours int64) (schema.MachineType, error) {
+	var row schema.MachineType
+	if !u.allows(ManagePermission, bson.NilObjectID, bson.NilObjectID) {
+		return row, ErrScope
+	}
+	if hours < 0 {
+		return row, bad("thresholds must be positive or zero to disable")
+	}
+	err := s.db.Collection("machine_types").FindOneAndUpdate(
+		ctx,
+		bson.M{"_id": id},
+		bson.M{"$set": bson.M{"service_interval_hours": hours}},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&row)
+	if err == mongo.ErrNoDocuments {
+		return row, ErrRecordMissing
+	}
+	return row, err
 }

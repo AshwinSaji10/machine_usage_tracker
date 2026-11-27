@@ -55,7 +55,11 @@ export function WorkspaceContent({
             )}
             {allowed.has("maintenance") && (
                 <div hidden={active.id !== "maintenance"}>
-                    <MaintenancePage refreshAuth={refreshAuth} active={active.id === "maintenance"} />
+                    <MaintenancePage
+                        refreshAuth={refreshAuth}
+                        active={active.id === "maintenance"}
+                        permissions={user.permissions}
+                    />
                 </div>
             )}
         </>
