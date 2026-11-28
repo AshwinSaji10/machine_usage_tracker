@@ -45,7 +45,7 @@ func TestSchemaIsReadOnly(t *testing.T) {
 }
 
 func TestLegacyRoutesAreNotPublished(t *testing.T) {
-	h := api.New(store.New(nil))
+	h := api.New(store.New(nil), nil)
 	request(t, h, "GET", "/api/collections", "", 404)
 	request(t, h, "POST", "/api/collections/users/records", "{}", 404)
 }

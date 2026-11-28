@@ -1,24 +1,30 @@
 import { useState } from "react";
+import { Icon } from "../../../components/Icon";
 import { WorkCard } from "../../../components/WorkCard";
 import type { SubmitAction } from "../../../hooks/useLiveWorkspace";
 import { duration, stamp } from "../../../lib/time";
-import { recordService } from "../../../services/maintenance.service";
 import type { Meter } from "../../../services/maintenance.service";
-import { ServiceHistory } from "./ServiceHistory";
+import type { ServiceAttachment } from "../serviceAttachments";
+import { RecordServiceModal } from "./RecordServiceModal";
+import { ServiceHistoryModal } from "./ServiceHistoryModal";
 
 export function ServiceCard({ meter: m, busy, submit }: { meter: Meter; busy: boolean; submit: SubmitAction }) {
-    const [showHistory, setShowHistory] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [recordOpen, setRecordOpen] = useState(false);
+    const [attachments, setAttachments] = useState<ServiceAttachment[]>([]);
     const location = m.siteName || m.warehouseName || "Unassigned location";
 
     return (
         <WorkCard className={m.due ? "service-due" : undefined}>
             <div className="service-card-head">
-                <h2>{m.name}</h2>
+                <h2>
+                    {m.name} · {m.assetCode}
+                </h2>
                 {m.due && <span className="due-badge">Service due</span>}
             </div>
             <p>
-                {m.assetCode}
-                {m.typeName ? ` · ${m.typeName}` : ""} · {location}
+                {m.typeName ? `${m.typeName} · ` : ""}
+                {location}
             </p>
             <p>
                 {duration(m.sinceServiceSeconds * 1000)} since last service
@@ -26,31 +32,35 @@ export function ServiceCard({ meter: m, busy, submit }: { meter: Meter; busy: bo
             </p>
             <p>Lifetime run {duration(m.lifetimeSeconds * 1000)}</p>
             {m.lastService && <p className="local-note">Last service {stamp(m.lastService)}</p>}
-            <form
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    const form = event.currentTarget;
-                    const notes = String(new FormData(form).get("notes") ?? "");
-                    void submit(async () => {
-                        await recordService(m.machineId, notes);
-                        form.reset();
-                        setShowHistory(false);
-                    });
-                }}
-            >
-                <label>
-                    Service completion log
-                    <input name="notes" required placeholder="What was performed?" />
-                </label>
-                <p className="local-note">Recording service resets the hours-since-service counter for this machine.</p>
-                <button disabled={busy} className="primary">
-                    Record service
-                </button>
-            </form>
-            <button type="button" onClick={() => setShowHistory((open) => !open)}>
-                {showHistory ? "Hide service history" : "Service history"}
+            <button type="button" className="primary" disabled={busy} onClick={() => setRecordOpen(true)}>
+                Record service
             </button>
-            {showHistory && <ServiceHistory machineId={m.machineId} />}
+            <button type="button" className="text-action service-history-action" onClick={() => setHistoryOpen(true)}>
+                <Icon name="history" size={16} />
+                Service history
+            </button>
+            {recordOpen && (
+                <RecordServiceModal
+                    machineId={m.machineId}
+                    machineName={m.name}
+                    busy={busy}
+                    attachments={attachments}
+                    onAttachmentsChange={setAttachments}
+                    onClose={() => setRecordOpen(false)}
+                    onSaved={() =>
+                        submit(async () => {
+                            setHistoryOpen(false);
+                        })
+                    }
+                />
+            )}
+            {historyOpen && (
+                <ServiceHistoryModal
+                    machineId={m.machineId}
+                    machineName={m.name}
+                    onClose={() => setHistoryOpen(false)}
+                />
+            )}
         </WorkCard>
     );
 }

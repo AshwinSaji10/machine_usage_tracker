@@ -33,7 +33,7 @@ func NewOperatorApp(t *testing.T) *OperatorApp {
 	if _, err := storage.SetupOperator(ctx, "Operator@example.test", "Test Operator", "test fixture"); err != nil {
 		t.Fatal(err)
 	}
-	return &OperatorApp{Context: ctx, Database: db, Store: storage, handler: api.New(storage)}
+	return &OperatorApp{Context: ctx, Database: db, Store: storage, handler: api.New(storage, nil)}
 }
 
 func (app *OperatorApp) Request(t *testing.T, method, path, body string, want int) *httptest.ResponseRecorder {

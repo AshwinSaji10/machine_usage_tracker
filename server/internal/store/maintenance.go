@@ -28,12 +28,13 @@ type ServiceMeter struct {
 }
 
 type ServiceHistoryEntry struct {
-	ID      bson.ObjectID `json:"id"`
-	Machine bson.ObjectID `json:"machineId"`
-	At      time.Time     `json:"servicedAt"`
-	By      bson.ObjectID `json:"servicedBy"`
-	ByName  string        `json:"servicedByName,omitempty"`
-	Notes   string        `json:"notes"`
+	ID        bson.ObjectID `json:"id"`
+	Machine   bson.ObjectID `json:"machineId"`
+	At        time.Time     `json:"servicedAt"`
+	By        bson.ObjectID `json:"servicedBy"`
+	ByName    string        `json:"servicedByName,omitempty"`
+	Notes     string        `json:"notes"`
+	ImageURLs []string      `json:"imageUrls,omitempty"`
 }
 
 func (s *Store) canService(ctx context.Context, u Identity, m bson.ObjectID, at time.Time) (bool, error) {
@@ -89,8 +90,18 @@ func (s *Store) placementLabels(ctx context.Context, machine bson.ObjectID, at t
 	return a.Site.Name, "", nil
 }
 
-func (s *Store) Service(ctx context.Context, u Identity, m bson.ObjectID, notes string) (schema.Service, error) {
-	entry := schema.Service{ID: bson.NewObjectID(), Machine: m, At: time.Now().UTC(), By: u.ID, Notes: strings.TrimSpace(notes)}
+func (s *Store) Service(ctx context.Context, u Identity, id, m bson.ObjectID, notes string, imageURLs []string) (schema.Service, error) {
+	if id.IsZero() {
+		id = bson.NewObjectID()
+	}
+	entry := schema.Service{
+		ID:        id,
+		Machine:   m,
+		At:        time.Now().UTC(),
+		By:        u.ID,
+		Notes:     strings.TrimSpace(notes),
+		ImageURLs: imageURLs,
+	}
 	allowed, err := s.canService(ctx, u, m, entry.At)
 	if err != nil {
 		return entry, err
@@ -100,6 +111,12 @@ func (s *Store) Service(ctx context.Context, u Identity, m bson.ObjectID, notes 
 	}
 	if entry.Notes == "" {
 		return entry, bad("describe the service performed")
+	}
+	if len(entry.ImageURLs) > schema.MaxServiceImages {
+		return entry, bad("at most 6 service images are allowed")
+	}
+	if len(entry.ImageURLs) == 0 {
+		entry.ImageURLs = nil
 	}
 	_, err = s.db.Collection("maintenance_services").InsertOne(ctx, entry)
 	return entry, err
@@ -125,7 +142,7 @@ func (s *Store) ServiceHistory(ctx context.Context, u Identity, machine bson.Obj
 		if err := cur.Decode(&row); err != nil {
 			return nil, err
 		}
-		entry := ServiceHistoryEntry{ID: row.ID, Machine: row.Machine, At: row.At, By: row.By, Notes: row.Notes}
+		entry := ServiceHistoryEntry{ID: row.ID, Machine: row.Machine, At: row.At, By: row.By, Notes: row.Notes, ImageURLs: row.ImageURLs}
 		if name, ok := names[row.By]; ok {
 			entry.ByName = name
 		} else {

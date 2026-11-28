@@ -147,7 +147,7 @@ func TestHospitalTracking(t *testing.T) {
 	if err != nil || len(before) != 1 || before[0].Lifetime != 3900 {
 		t.Fatal("lifetime usage", before, err)
 	}
-	if _, err = s.Service(ctx, admin, machine, "Brush replacement"); err != nil {
+	if _, err = s.Service(ctx, admin, bson.NewObjectID(), machine, "Brush replacement", nil); err != nil {
 		t.Fatal(err)
 	}
 	after, err := s.Meters(ctx, admin)

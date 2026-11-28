@@ -117,8 +117,11 @@ input, select { width: 100%; max-width: 100%; background: white; color: #172e27;
 .service-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .due-badge { background: #82420c; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: .85rem; font-weight: 650; }
 .service-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.service-history-scroll { max-height: min(50vh, 320px); overflow: auto; }
 .service-history li { border-top: 1px solid #dbe2dd; padding-top: 10px; display: grid; gap: 4px; }
 .service-history span { color: #50645a; font-size: .9rem; }
+.queue-pages { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-top: 1px solid #dbe2dd; font-size: .9rem; }
+.queue-pages button { min-height: 40px; padding: 6px 12px; }
 .interval-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .interval-row label { flex: 1 1 220px; }
 [role=alert] { color: #942b22; }
@@ -126,5 +129,103 @@ input, select { width: 100%; max-width: 100%; background: white; color: #172e27;
 .work-area nav [aria-pressed=true] { background: #163a32; color: white; }
 .work-card form { display: flex; flex-wrap: wrap; gap: 10px; }
 .work-card form label { flex: 1 1 210px; }
+.work-card .text-action { background: transparent; border-color: transparent; text-decoration: underline; font-weight: 600; min-height: 40px; justify-self: start; }
+.work-card .service-history-action { display: inline-flex; align-items: center; gap: 6px; }
+.record-service-modal { width: min(calc(100% - 32px), 520px); }
+.service-record-form { margin: 0; display: block; }
+.service-record-form .service-notes-field { display: grid; gap: 6px; font-weight: 600; }
+.service-record-form .local-note { font-weight: 450; }
+.service-record-form textarea { min-height: 88px; resize: vertical; width: 100%; box-sizing: border-box; }
+.service-evidence { display: grid; gap: 10px; }
+.service-evidence-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.attach-files-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1.5px dashed #6f8a7d;
+    border-radius: 999px;
+    background: #eef6f1;
+    color: #116249;
+    font-weight: 650;
+    font-size: .92rem;
+    cursor: pointer;
+}
+.attach-files-button:hover:not(:disabled) { background: #e3f0e9; }
+.attach-files-button:disabled { opacity: .55; cursor: not-allowed; }
+.service-evidence-empty { margin: 0; padding: 10px 12px; border: 1px dashed #d0ddd5; border-radius: 10px; background: #f7faf7; }
+.visually-hidden-file { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+.service-attachment-grid {
+    list-style: none;
+    margin: 0;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 10px;
+    border: 1px solid #dbe2dd;
+    border-radius: 12px;
+    background: #f7faf7;
+    min-height: 120px;
+}
+.service-attachment {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid #d5e0d8;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 1px 2px #133c2908;
+    min-width: 0;
+}
+.service-attachment img {
+    width: 100%;
+    min-height: 88px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 6px;
+    display: block;
+    background: #e8eee9;
+}
+.service-attachment-name {
+    font-size: .78rem;
+    font-weight: 600;
+    color: #50645a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.service-attachment-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-height: 28px;
+    width: 28px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border-color: #cfdbd3;
+    background: #ffffffef;
+}
+.service-history .service-evidence-thumbs,
+.service-evidence-thumbs {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.service-evidence-thumbs li { width: 56px; height: 56px; }
+.service-evidence-thumbs img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #dbe2dd;
+    display: block;
+}
 .work-card details { overflow-wrap: anywhere; }
 .work-card summary { cursor: pointer; }

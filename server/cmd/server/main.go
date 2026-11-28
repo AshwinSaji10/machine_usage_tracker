@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"collectionmanager/internal/api"
+	"collectionmanager/internal/evidence"
 	"collectionmanager/internal/store"
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -81,7 +82,11 @@ func run() error {
 		return err
 	}
 	defer listener.Close()
-	server := &http.Server{Handler: api.New(storage), ReadHeaderTimeout: 5 * time.Second}
+	blobs, err := evidence.NewFromEnv(context.Background())
+	if err != nil {
+		return fmt.Errorf("evidence storage: %w", err)
+	}
+	server := &http.Server{Handler: api.New(storage, blobs), ReadHeaderTimeout: 5 * time.Second}
 	stop, done := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer done()
 	go func() {

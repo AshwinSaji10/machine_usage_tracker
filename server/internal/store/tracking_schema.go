@@ -93,6 +93,10 @@ func (s *Store) initializeTracking(ctx context.Context) error {
 			rule["properties"].(bson.M)["currency"] = bson.M{"enum": bson.A{"INR"}}
 		case "role_assignments":
 			rule["oneOf"] = bson.A{bson.M{"properties": bson.M{"scope": bson.M{"enum": bson.A{"company"}}}, "not": bson.M{"required": bson.A{"scope_id"}}}, bson.M{"properties": bson.M{"scope": bson.M{"enum": bson.A{"site", "client", "warehouse"}}}, "required": bson.A{"scope_id"}}}
+		case "maintenance_services":
+			if urls, ok := rule["properties"].(bson.M)["image_urls"].(bson.M); ok {
+				urls["maxItems"] = schema.MaxServiceImages
+			}
 		}
 		err := s.db.CreateCollection(ctx, name, options.CreateCollection().SetValidator(rules))
 		var cmd mongo.CommandError

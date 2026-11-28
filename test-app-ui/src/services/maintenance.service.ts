@@ -1,4 +1,6 @@
-import { post, request } from "../lib/http";
+import { request } from "../lib/http";
+
+export const maxServiceImages = 6;
 
 export type Meter = {
     machineId: string;
@@ -21,6 +23,7 @@ export type ServiceRecord = {
     servicedBy: string;
     servicedByName?: string;
     notes: string;
+    imageUrls?: string[];
 };
 
 export type MachineTypeInterval = {
@@ -40,8 +43,14 @@ export function fetchServiceHistory(machineId: string, signal?: AbortSignal) {
     });
 }
 
-export function recordService(machineId: string, notes: string) {
-    return post<ServiceRecord>("/api/maintenance/services", { machineId, notes });
+export function recordService(machineId: string, notes: string, images: Blob[] = []) {
+    const body = new FormData();
+    body.set("machineId", machineId);
+    body.set("notes", notes);
+    images.forEach((image, index) => {
+        body.append("images", image, `evidence-${index + 1}.jpg`);
+    });
+    return request<ServiceRecord>("/api/maintenance/services", { method: "POST", body });
 }
 
 export function fetchMachineTypes(signal?: AbortSignal) {
