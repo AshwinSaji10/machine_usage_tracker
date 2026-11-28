@@ -108,7 +108,10 @@ input, select { width: 100%; max-width: 100%; background: white; color: #172e27;
 .machine-picker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: min(50vh, 320px); overflow: auto; }
 .machine-picker-list button { width: 100%; display: grid; gap: 2px; text-align: left; }
 .machine-picker-list span { color: #50645a; font-size: .9rem; font-weight: 450; }
-.maintenance-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.maintenance-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+@media (max-width: 640px) {
+    .maintenance-filters { grid-template-columns: minmax(0, 1fr); }
+}
 .maintenance-filters button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
 .maintenance-filters [aria-pressed=true] { background: #163a32; color: white; }
 .maintenance-filters span { border-radius: 16px; background: #486b591a; padding: 2px 8px; font-variant-numeric: tabular-nums; }

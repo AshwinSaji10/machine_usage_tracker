@@ -127,6 +127,7 @@ func (s *Store) initializeTracking(ctx context.Context) error {
 		{"machine_sessions", "client_id status stopped_at", false, false},
 		{"billing_statements", "session_ids", true, false},
 		{"maintenance_services", "machine_id serviced_at", false, false},
+		{"maintenance_services", "serviced_by serviced_at", false, false},
 	} {
 		keys := bson.D{}
 		for _, f := range strings.Fields(i.fields) {

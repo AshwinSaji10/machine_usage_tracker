@@ -26,6 +26,27 @@ export type ServiceRecord = {
     imageUrls?: string[];
 };
 
+export type MyServiceHistoryRow = {
+    id: string;
+    machineId: string;
+    machineName: string;
+    assetCode: string;
+    siteName?: string;
+    warehouseName?: string;
+    typeName?: string;
+    servicedAt: string;
+    notes: string;
+    imageUrls?: string[];
+};
+
+export type MyServiceHistoryPage = {
+    asOf: string;
+    page: number;
+    pageSize: number;
+    count: number;
+    rows: MyServiceHistoryRow[];
+};
+
 export type MachineTypeInterval = {
     id: string;
     name: string;
@@ -41,6 +62,11 @@ export function fetchServiceHistory(machineId: string, signal?: AbortSignal) {
     return request<ServiceRecord[]>(`/api/maintenance/machines/${encodeURIComponent(machineId)}/services`, {
         signal,
     });
+}
+
+export function fetchMyServiceHistory(page: number, signal?: AbortSignal) {
+    const query = new URLSearchParams({ page: String(page) });
+    return request<MyServiceHistoryPage>(`/api/maintenance/services?${query}`, { signal });
 }
 
 export function recordService(machineId: string, notes: string, images: Blob[] = []) {

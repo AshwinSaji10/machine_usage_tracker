@@ -27,6 +27,8 @@ type ServiceMeter struct {
 	Last          *time.Time    `json:"lastService,omitempty"`
 }
 
+const MyServiceHistoryPageSize = 10
+
 type ServiceHistoryEntry struct {
 	ID        bson.ObjectID `json:"id"`
 	Machine   bson.ObjectID `json:"machineId"`
@@ -35,6 +37,27 @@ type ServiceHistoryEntry struct {
 	ByName    string        `json:"servicedByName,omitempty"`
 	Notes     string        `json:"notes"`
 	ImageURLs []string      `json:"imageUrls,omitempty"`
+}
+
+type MyServiceHistoryRow struct {
+	ID            bson.ObjectID `json:"id"`
+	Machine       bson.ObjectID `json:"machineId"`
+	MachineName   string        `json:"machineName"`
+	AssetCode     string        `json:"assetCode"`
+	SiteName      string        `json:"siteName,omitempty"`
+	WarehouseName string        `json:"warehouseName,omitempty"`
+	TypeName      string        `json:"typeName,omitempty"`
+	At            time.Time     `json:"servicedAt"`
+	Notes         string        `json:"notes"`
+	ImageURLs     []string      `json:"imageUrls,omitempty"`
+}
+
+type MyServiceHistoryPage struct {
+	AsOf     time.Time             `json:"asOf"`
+	Page     int                   `json:"page"`
+	PageSize int                   `json:"pageSize"`
+	Count    int64                 `json:"count"`
+	Rows     []MyServiceHistoryRow `json:"rows"`
 }
 
 func (s *Store) canService(ctx context.Context, u Identity, m bson.ObjectID, at time.Time) (bool, error) {
@@ -153,6 +176,81 @@ func (s *Store) ServiceHistory(ctx context.Context, u Identity, machine bson.Obj
 			}
 		}
 		out = append(out, entry)
+	}
+	return out, cur.Err()
+}
+
+func (s *Store) MyServiceHistory(ctx context.Context, u Identity, page int) (MyServiceHistoryPage, error) {
+	out := MyServiceHistoryPage{
+		AsOf:     time.Now().UTC(),
+		Page:     page,
+		PageSize: MyServiceHistoryPageSize,
+		Rows:     []MyServiceHistoryRow{},
+	}
+	if page < 1 {
+		return out, bad("invalid page")
+	}
+	filter := bson.M{"serviced_by": u.ID}
+	count, err := s.db.Collection("maintenance_services").CountDocuments(ctx, filter)
+	if err != nil {
+		return out, err
+	}
+	out.Count = count
+	cur, err := s.db.Collection("maintenance_services").Find(
+		ctx,
+		filter,
+		options.Find().
+			SetSort(bson.D{{Key: "serviced_at", Value: -1}}).
+			SetSkip(int64(page-1)*MyServiceHistoryPageSize).
+			SetLimit(MyServiceHistoryPageSize),
+	)
+	if err != nil {
+		return out, err
+	}
+	defer cur.Close(ctx)
+	machines := map[bson.ObjectID]schema.Machine{}
+	types := map[bson.ObjectID]string{}
+	for cur.Next(ctx) {
+		var row schema.Service
+		if err := cur.Decode(&row); err != nil {
+			return out, err
+		}
+		entry := MyServiceHistoryRow{
+			ID:        row.ID,
+			Machine:   row.Machine,
+			At:        row.At,
+			Notes:     row.Notes,
+			ImageURLs: row.ImageURLs,
+		}
+		m, ok := machines[row.Machine]
+		if !ok {
+			if err := s.db.Collection("machines").FindOne(ctx, bson.M{"_id": row.Machine}).Decode(&m); err == nil {
+				machines[row.Machine] = m
+				ok = true
+			}
+		}
+		if ok {
+			entry.MachineName = m.Name
+			entry.AssetCode = m.AssetCode
+			if !m.TypeID.IsZero() {
+				if name, cached := types[m.TypeID]; cached {
+					entry.TypeName = name
+				} else {
+					var typ schema.MachineType
+					if err := s.db.Collection("machine_types").FindOne(ctx, bson.M{"_id": m.TypeID}).Decode(&typ); err == nil {
+						entry.TypeName = typ.Name
+						types[m.TypeID] = typ.Name
+					}
+				}
+			} else if m.Type != "" {
+				entry.TypeName = m.Type
+			}
+		}
+		siteName, warehouseName, err := s.placementLabels(ctx, row.Machine, row.At)
+		if err == nil {
+			entry.SiteName, entry.WarehouseName = siteName, warehouseName
+		}
+		out.Rows = append(out.Rows, entry)
 	}
 	return out, cur.Err()
 }

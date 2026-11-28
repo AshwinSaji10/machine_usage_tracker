@@ -7,6 +7,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"collectionmanager/internal/evidence"
@@ -91,5 +92,18 @@ func (c *controller) serviceHistory(r *http.Request, u store.Identity) (int, any
 		return 0, nil, httpapi.Error(400, "Invalid machine ID.")
 	}
 	rows, err := c.store.ServiceHistory(r.Context(), u, id)
+	return 200, rows, err
+}
+
+func (c *controller) myServiceHistory(r *http.Request, u store.Identity) (int, any, error) {
+	page := 1
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			return 0, nil, httpapi.Error(400, "Invalid page.")
+		}
+		page = n
+	}
+	rows, err := c.store.MyServiceHistory(r.Context(), u, page)
 	return 200, rows, err
 }
