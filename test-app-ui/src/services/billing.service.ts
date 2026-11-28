@@ -16,8 +16,27 @@ export type Statement = {
 
 type StatementRequest = { clientId: string; from: Date; to: Date };
 
+type SessionResolve = {
+    action?: string | null;
+    revision: number;
+    reason: string | null;
+    stoppedAt: string | null;
+};
+
 export function fetchBillingSessions(signal: AbortSignal) {
     return request<Snapshot>("/api/billing/sessions", { signal });
+}
+
+export function fetchBillingEscalations(signal: AbortSignal) {
+    return request<SessionRow[]>("/api/billing/escalations", { signal });
+}
+
+export function fetchBillingSession(id: string, signal: AbortSignal) {
+    return request<SessionRow>(`/api/billing/sessions/${encodeURIComponent(id)}`, { signal });
+}
+
+export function resolveEscalation(sessionId: string, review: SessionResolve) {
+    return post<SessionRow>(`/api/billing/sessions/${encodeURIComponent(sessionId)}/resolve`, review);
 }
 
 export function issueStatement(period: StatementRequest) {

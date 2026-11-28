@@ -231,7 +231,7 @@ func (s *Store) ApproveNormal(ctx context.Context, u Identity, items []ApprovalI
 	}
 	out := make([]ApprovalResult, 0, len(items))
 	for _, item := range items {
-		_, err := s.review(ctx, u, item.ID, Decision{Action: "approve", Revision: item.Revision}, true)
+		_, err := s.review(ctx, u, item.ID, Decision{Action: "approve", Revision: item.Revision}, true, ReviewPermission)
 		result := ApprovalResult{ID: item.ID, Approved: err == nil}
 		switch {
 		case err == nil:

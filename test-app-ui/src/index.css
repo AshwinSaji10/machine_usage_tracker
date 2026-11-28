@@ -106,6 +106,15 @@ h2 { font-size: 1.27rem; line-height: 1.4; font-weight: 660; }
     color: #50645a;
     font-size: .9rem;
 }
+.billing-escalation-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    border: 1px solid #cfdbd3;
+    border-radius: 14px;
+    padding: 0 14px;
+}
 .billing-statement-open {
     width: 100%;
     margin: 0 0 8px;

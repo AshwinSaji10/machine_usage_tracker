@@ -8,10 +8,13 @@ import { SessionDetailsModal } from "./SessionDetailsModal";
 export type ApprovalNotice = { message: string; skipped?: string[] };
 
 function exceptionReason(row: QueueRow) {
-    const reasons = (row.flags ?? []).map(flag => flag.replaceAll("_", " "));
+    const reasons = (row.flags ?? []).map(flag =>
+        flag === "escalated" ? "escalated to billing" : flag.replaceAll("_", " "),
+    );
     if (row.stoppedAt && !row.priced) reasons.push("missing pricing");
     if (row.lastAction === "correct") reasons.push("corrected stop time");
     if (row.lastAction === "late_device_stop") reasons.push("late device stop");
+    if (row.lastAction === "escalate") reasons.push("awaiting billing");
     return reasons.length ? reasons.join(" · ") : "Individual review required";
 }
 
