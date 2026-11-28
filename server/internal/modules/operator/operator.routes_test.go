@@ -21,11 +21,11 @@ func TestOperatorAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	var list []store.MachineOption
-	if err := json.Unmarshal(app.Request(t, "GET", machines, "", 200).Body.Bytes(), &list); err != nil || len(list) != 2 || list[0].AssetCode != "SC-001" {
+	if err := json.Unmarshal(app.Request(t, "GET", machines, "", 200).Body.Bytes(), &list); err != nil || len(list) != 2 || list[0].AssetCode != "SCB-014" {
 		t.Fatal("unexpected catalog", list, err)
 	}
 	var byCode store.MachineOption
-	if err := json.Unmarshal(app.Request(t, "GET", machines+"/by-code?code=sc-001", "", 200).Body.Bytes(), &byCode); err != nil || byCode.AssetCode != "SC-001" {
+	if err := json.Unmarshal(app.Request(t, "GET", machines+"/by-code?code=scb-014", "", 200).Body.Bytes(), &byCode); err != nil || byCode.AssetCode != "SCB-014" {
 		t.Fatal("by-code", byCode, err)
 	}
 	app.Request(t, "GET", machines+"/by-code?code=MISSING", "", 404)

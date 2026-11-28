@@ -37,39 +37,43 @@ export function MyServiceHistory({ active }: { active: boolean }) {
     const current = Math.min(page, pages);
 
     return (
-        <section className="my-service-history" aria-label="Service history" aria-busy={loading && !data}>
-            {error && <p role="alert">{error}</p>}
-            {loading && !data && <p role="status">Loading history…</p>}
-            {data && data.count === 0 && <p role="status">You have not recorded any services yet.</p>}
+        <>
+            <div className="workspace-chrome">
+                {error && <p role="alert">{error}</p>}
+                {loading && !data && <p role="status">Loading history…</p>}
+                {data && data.count === 0 && <p role="status">You have not recorded any services yet.</p>}
+            </div>
             {data && data.count > 0 && (
                 <>
-                    {data.rows.map((row) => {
-                        const location = row.siteName || row.warehouseName || "Unassigned location";
-                        return (
-                            <WorkCard key={row.id}>
-                                <h2>
-                                    {row.machineName || "Machine"} · {row.assetCode || "—"}
-                                </h2>
-                                <p>
-                                    {row.typeName ? `${row.typeName} · ` : ""}
-                                    {location}
-                                </p>
-                                <p className="local-note">{stamp(row.servicedAt)}</p>
-                                <p>{row.notes}</p>
-                                {row.imageUrls && row.imageUrls.length > 0 && (
-                                    <ul className="service-evidence-thumbs">
-                                        {row.imageUrls.map((url) => (
-                                            <li key={url}>
-                                                <a href={url} target="_blank" rel="noreferrer">
-                                                    <img src={url} alt="Service evidence" />
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </WorkCard>
-                        );
-                    })}
+                    <div className="tile-scroll" aria-label="Service history" aria-busy={loading && !data}>
+                        {data.rows.map((row) => {
+                            const location = row.siteName || row.warehouseName || "Unassigned location";
+                            return (
+                                <WorkCard key={row.id}>
+                                    <h2>
+                                        {row.machineName || "Machine"} · {row.assetCode || "—"}
+                                    </h2>
+                                    <p>
+                                        {row.typeName ? `${row.typeName} · ` : ""}
+                                        {location}
+                                    </p>
+                                    <p className="local-note">{stamp(row.servicedAt)}</p>
+                                    <p>{row.notes}</p>
+                                    {row.imageUrls && row.imageUrls.length > 0 && (
+                                        <ul className="service-evidence-thumbs">
+                                            {row.imageUrls.map((url) => (
+                                                <li key={url}>
+                                                    <a href={url} target="_blank" rel="noreferrer">
+                                                        <img src={url} alt="Service evidence" />
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </WorkCard>
+                            );
+                        })}
+                    </div>
                     {pages > 1 && (
                         <div className="queue-pages" aria-label="Service history pages">
                             <button type="button" disabled={loading || current === 1} onClick={() => setPage(current - 1)}>
@@ -89,7 +93,7 @@ export function MyServiceHistory({ active }: { active: boolean }) {
                     )}
                 </>
             )}
-        </section>
+        </>
     );
 }
 

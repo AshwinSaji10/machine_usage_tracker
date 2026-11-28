@@ -1,4 +1,3 @@
-import { WorkCard } from "../../../components/WorkCard";
 import type { SessionRow } from "../../../services/session.types";
 
 export function SessionTotals({ rows }: { rows: SessionRow[] }) {
@@ -10,13 +9,14 @@ export function SessionTotals({ rows }: { rows: SessionRow[] }) {
         }
     }
     return (
-        <WorkCard>
+        <div className="session-totals-inline" role="status">
             {[...totals].map(([key, amount]) => (
-                <p key={key}>
+                <span key={key}>
                     {key}: {(amount / 100n).toString()}.{(amount % 100n).toString().padStart(2, "0")}
-                </p>
+                </span>
             ))}
-            {!rows.length && <p>No sessions in scope.</p>}
-        </WorkCard>
+            {!rows.length && <span>No sessions in scope.</span>}
+            {rows.length > 0 && totals.size === 0 && <span>{rows.length} sessions · no priced totals</span>}
+        </div>
     );
 }

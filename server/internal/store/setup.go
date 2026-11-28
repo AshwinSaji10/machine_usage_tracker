@@ -60,7 +60,10 @@ func (s *Store) SetupOperator(ctx context.Context, email, name, password string)
 		return nil, errors.New("existing account preserved; choose a new operator email or administer the existing account locally")
 	}
 	codes := []string{}
-	for _, m := range []struct{ code, name, kind string }{{"SC-001", "Walk-behind scrubber", "Scrubber"}, {"VC-002", "Wet and dry vacuum", "Vacuum"}} {
+	for _, m := range []struct{ code, name, kind string }{
+		{"SCB-014", "Battery scrubber – ward corridors", "Floor scrubber"},
+		{"VAC-027", "Wet/dry vacuum – OT annex", "Wet/dry vacuum"},
+	} {
 		_, err := s.db.Collection("machines").UpdateOne(ctx, bson.M{"asset_code": m.code}, bson.M{"$setOnInsert": bson.M{"machine_name": m.name, "machine_type": m.kind, "purchase_date": "2026-11-20"}}, options.UpdateOne().SetUpsert(true))
 		if err != nil {
 			return nil, err
@@ -74,11 +77,11 @@ func (s *Store) SetupOperator(ctx context.Context, email, name, password string)
 }
 
 func (s *Store) setupSampleSite(ctx context.Context, u schema.User, role bson.ObjectID, codes []string) error {
-	client, err := s.seedRecord(ctx, "clients", bson.M{"code": "DEMO-XYZ"}, bson.M{"name": "Hospital XYZ (demo)", "active": true})
+	client, err := s.seedRecord(ctx, "clients", bson.M{"code": "SUNRISE-HSP"}, bson.M{"name": "Sunrise Multispeciality Hospital", "active": true})
 	if err != nil {
 		return err
 	}
-	site, err := s.seedRecord(ctx, "sites", bson.M{"code": "A", "client_id": client}, bson.M{"name": "Site A", "address": "Demo site", "timezone": "Asia/Kolkata", "active": true})
+	site, err := s.seedRecord(ctx, "sites", bson.M{"code": "MAIN-GL1", "client_id": client}, bson.M{"name": "Main Block – Ground and Level 1", "address": "MG Road, Ernakulam", "timezone": "Asia/Kolkata", "active": true})
 	if err != nil {
 		return err
 	}
@@ -106,12 +109,12 @@ func (s *Store) setupSampleSite(ctx context.Context, u schema.User, role bson.Ob
 			}
 		}
 		from := time.Now().UTC().Truncate(time.Second)
-		_, err = s.seedRecord(ctx, "machine_deployments", bson.M{"_id": m.ID}, bson.M{"periods": []schema.Placement{{ID: bson.NewObjectID(), From: from, Site: site, Custody: "Demo operator team"}}})
+		_, err = s.seedRecord(ctx, "machine_deployments", bson.M{"_id": m.ID}, bson.M{"periods": []schema.Placement{{ID: bson.NewObjectID(), From: from, Site: site, Custody: "Floor care team – Main Block"}}})
 		if err != nil {
 			return err
 		}
 		hourly, _ := bson.ParseDecimal128("600.00")
-		_, err = s.seedRecord(ctx, "client_machine_rates", bson.M{"client_id": client, "machine_type_id": typeID}, bson.M{"currency": "INR", "versions": []schema.Rate{{ID: bson.NewObjectID(), From: from, Hourly: hourly, Agreement: "Demo agreement"}}})
+		_, err = s.seedRecord(ctx, "client_machine_rates", bson.M{"client_id": client, "machine_type_id": typeID}, bson.M{"currency": "INR", "versions": []schema.Rate{{ID: bson.NewObjectID(), From: from, Hourly: hourly, Agreement: "Annual machine hire FY26-27"}}})
 		if err != nil {
 			return err
 		}

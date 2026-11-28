@@ -4,8 +4,15 @@ PNG files encode the plain machine `asset_code`. The code in the image must matc
 
 | File | Payload | Notes |
 |------|---------|--------|
-| `SCTEST-SC01.png` | `SCTEST-SC01` | Matches current local DB assignment for operator testing |
-| `SCTEST-SC02.png` | `SCTEST-SC02` | Second assigned sample machine |
+| `SCTEST-SC01.png` | `SCTEST-SC01` | Legacy test sticker — stale after `relabel-demo` / current `setup-operator` |
+| `SCTEST-SC02.png` | `SCTEST-SC02` | Legacy test sticker — stale after relabel |
 | `UNKNOWN-999.png` | `UNKNOWN-999` | Not assigned — use to test unknown-code messaging |
 
-`setup-operator` still seeds `SC-001` / `VC-002` in a fresh database. If you use that seed, generate QR images for those codes instead (or re-seed to match these files).
+Current seed asset codes from `setup-operator` / `relabel-demo`:
+
+| Asset code | Machine name |
+|------------|--------------|
+| `SCB-014` | Battery scrubber – ward corridors |
+| `VAC-027` | Wet/dry vacuum – OT annex |
+
+Regenerate QR PNGs whose payload is exactly `SCB-014` or `VAC-027` for camera / **Choose QR image** testing. Until then, use **Choose from list**.

@@ -34,7 +34,7 @@ export function WorkspaceContent({
     return (
         <>
             {allowed.has("operate") && (
-                <div hidden={active.id !== "operate"}>
+                <div className="workspace-slot" hidden={active.id !== "operate"}>
                     <OperatorPage
                         user={user}
                         lang={lang}
@@ -44,17 +44,17 @@ export function WorkspaceContent({
                 </div>
             )}
             {allowed.has("supervisor") && (
-                <div hidden={active.id !== "supervisor"}>
+                <div className="workspace-slot" hidden={active.id !== "supervisor"}>
                     <SupervisorPage refreshAuth={refreshAuth} active={active.id === "supervisor"} />
                 </div>
             )}
             {allowed.has("billing") && (
-                <div hidden={active.id !== "billing"}>
+                <div className="workspace-slot" hidden={active.id !== "billing"}>
                     <BillingPage refreshAuth={refreshAuth} active={active.id === "billing"} />
                 </div>
             )}
             {allowed.has("maintenance") && (
-                <div hidden={active.id !== "maintenance"}>
+                <div className="workspace-slot" hidden={active.id !== "maintenance"}>
                     <MaintenancePage
                         refreshAuth={refreshAuth}
                         active={active.id === "maintenance"}

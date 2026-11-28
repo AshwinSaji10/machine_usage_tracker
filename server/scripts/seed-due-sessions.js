@@ -5,9 +5,12 @@ const machines = db.machines
   .find({
     $or: [
       { asset_code: /^SCTEST/ },
+      { asset_code: /^SCB-/ },
+      { asset_code: /^VAC-/ },
       { asset_code: /^SC-/ },
       { asset_code: /^VC-/ },
       { machine_name: /\[TEST\]/ },
+      { asset_code: /^(SCB-014|VAC-027)$/ },
     ],
   })
   .toArray();

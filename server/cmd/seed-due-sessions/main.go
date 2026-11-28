@@ -38,7 +38,7 @@ func run() error {
 	defer client.Disconnect(context.Background())
 
 	db := client.Database(env("MONGODB_DATABASE", "collection_manager"))
-	assetPattern := regexp.MustCompile(`^(SCTEST|SC-|VC-)`)
+	assetPattern := regexp.MustCompile(`^(SCTEST|SCB-|VAC-|SC-|VC-)`)
 	cur, err := db.Collection("machines").Find(ctx, bson.M{})
 	if err != nil {
 		return err

@@ -17,7 +17,9 @@ export default function App() {
     }, [lang]);
 
     useEffect(() => {
-        window.scrollTo(0, 0);
+        document.querySelectorAll(".tile-scroll").forEach((node) => {
+            if (node instanceof HTMLElement) node.scrollTop = 0;
+        });
     }, [view]);
 
     return (
@@ -35,13 +37,15 @@ export default function App() {
                         {error} <button onClick={refresh}>{ml ? "വീണ്ടും ശ്രമിക്കുക" : "Retry"}</button>
                     </div>
                 )}
-                {user === undefined ? (
-                    <p role="status">{ml ? "ലോഡ് ചെയ്യുന്നു…" : "Loading…"}</p>
-                ) : !user ? (
-                    <LoginScreen lang={lang} onLogin={accept} />
-                ) : (
-                    <WorkspaceContent key={user.id} user={user} view={view} lang={lang} refreshAuth={refresh} />
-                )}
+                <div className="workspace-host">
+                    {user === undefined ? (
+                        <p role="status">{ml ? "ലോഡ് ചെയ്യുന്നു…" : "Loading…"}</p>
+                    ) : !user ? (
+                        <LoginScreen lang={lang} onLogin={accept} />
+                    ) : (
+                        <WorkspaceContent key={user.id} user={user} view={view} lang={lang} refreshAuth={refresh} />
+                    )}
+                </div>
             </main>
         </div>
     );
