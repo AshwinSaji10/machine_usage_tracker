@@ -2,39 +2,30 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SubmitAction } from "../../../hooks/useLiveWorkspace";
 import { issueStatement } from "../../../services/billing.service";
-import type { Statement } from "../../../services/billing.service";
+import type { BillingClient, Statement } from "../../../services/billing.service";
 import { exportCSV } from "../exportStatement";
 
 export function StatementForm({
-    client,
-    site,
+    clients,
     busy,
     submit,
-    statement,
-    setStatement,
 }: {
-    client: string;
-    site: string;
+    clients: BillingClient[];
     busy: boolean;
     submit: SubmitAction;
-    statement: Statement | null;
-    setStatement: (statement: Statement) => void;
 }) {
     const [open, setOpen] = useState(false);
 
     return (
         <>
-            <button type="button" className="billing-statement-open" onClick={() => setOpen(true)}>
+            <button type="button" className="billing-statement-open" disabled={!clients.length} onClick={() => setOpen(true)}>
                 Issue client statement
             </button>
             {open && (
                 <IssueStatementModal
-                    client={client}
-                    site={site}
+                    clients={clients}
                     busy={busy}
                     submit={submit}
-                    statement={statement}
-                    setStatement={setStatement}
                     onClose={() => setOpen(false)}
                 />
             )}
@@ -43,24 +34,21 @@ export function StatementForm({
 }
 
 function IssueStatementModal({
-    client,
-    site,
+    clients,
     busy,
     submit,
-    statement,
-    setStatement,
     onClose,
 }: {
-    client: string;
-    site: string;
+    clients: BillingClient[];
     busy: boolean;
     submit: SubmitAction;
-    statement: Statement | null;
-    setStatement: (statement: Statement) => void;
     onClose: () => void;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
-    const canIssue = !!client && !site;
+    const [client, setClient] = useState("");
+    const [statement, setStatement] = useState<Statement | null>(null);
+    const [error, setError] = useState("");
+    const canIssue = clients.some((option) => option.id === client);
 
     useEffect(() => {
         const node = dialog.current;
@@ -88,23 +76,33 @@ function IssueStatementModal({
                 className="billing-statement-form"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (!canIssue) return;
+                    if (!canIssue || busy) return;
+                    setStatement(null);
+                    setError("");
                     const values = new FormData(e.currentTarget);
                     const from = new Date(String(values.get("from")) + "T00:00:00+05:30");
                     const to = new Date(Date.parse(String(values.get("to")) + "T00:00:00+05:30") + 86400000);
-                    void submit(async () =>
-                        setStatement(
-                            await issueStatement({
-                                clientId: client,
-                                from,
-                                to,
-                            })
-                        )
-                    );
+                    void submit(async () => {
+                        try {
+                            setStatement(await issueStatement({ clientId: client, from, to }));
+                        } catch (err) {
+                            setError(err instanceof Error ? err.message : "Could not issue the statement.");
+                        }
+                    });
                 }}
             >
                 <div className="dialog-body">
-                    <div className="billing-statement-fields">
+                    <fieldset className="billing-statement-fields" disabled={busy} onChange={() => {
+                        setStatement(null);
+                        setError("");
+                    }}>
+                        <label>
+                            Client
+                            <select required value={client} onChange={(event) => setClient(event.target.value)}>
+                                <option value="">Select a client</option>
+                                {clients.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                            </select>
+                        </label>
                         <label>
                             From (India time)
                             <input type="date" name="from" required />
@@ -113,9 +111,8 @@ function IssueStatementModal({
                             Through (India time)
                             <input type="date" name="to" required />
                         </label>
-                    </div>
-                    {!client && <p className="local-note">Select a client before issuing a statement.</p>}
-                    {!!site && <p className="local-note">Clear the site filter to issue a client-wide statement.</p>}
+                    </fieldset>
+                    {error && <p role="alert">{error}</p>}
                     {statement && (
                         <p className="local-note">
                             Statement ready · {statement.currency}{" "}

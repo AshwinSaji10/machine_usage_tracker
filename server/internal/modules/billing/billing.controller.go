@@ -10,6 +10,11 @@ import (
 
 type controller struct{ store *store.Store }
 
+func (c *controller) catalog(r *http.Request, u store.Identity) (int, any, error) {
+	catalog, err := c.store.BillingCatalog(r.Context(), u)
+	return 200, catalog, err
+}
+
 func (c *controller) listSessions(r *http.Request, u store.Identity) (int, any, error) {
 	return sessions.Snapshot(r.Context(), c.store, u, store.BillingPermission)
 }

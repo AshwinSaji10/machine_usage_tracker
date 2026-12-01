@@ -151,7 +151,7 @@ func relabelSites(ctx context.Context, db *mongo.Database) error {
 	for _, s := range sites {
 		keepID := canonical[s.ClientID]
 		fields := bson.M{
-			"name":     "Main Block – Ground and Level 1",
+			"name":     "Sunrise Multispeciality Hospital",
 			"address":  "MG Road, Ernakulam",
 			"timezone": "Asia/Kolkata",
 			"active":   true,
@@ -162,7 +162,7 @@ func relabelSites(ctx context.Context, db *mongo.Database) error {
 			// Avoid unique (client_id, code) clashes; retire duplicate demo sites.
 			fields["code"] = "MAIN-GL1-OLD-" + s.ID.Hex()[len(s.ID.Hex())-6:]
 			fields["active"] = false
-			fields["name"] = "Main Block – Ground and Level 1 (retired duplicate)"
+			fields["name"] = "Sunrise Multispeciality Hospital (retired duplicate)"
 		}
 		res, err := db.Collection("sites").UpdateOne(ctx, bson.M{"_id": s.ID}, bson.M{"$set": fields})
 		if err != nil {
@@ -300,8 +300,8 @@ func relabelDeployments(ctx context.Context, db *mongo.Database) error {
 		}
 		changed := false
 		for i := range dep.Periods {
-			if dep.Periods[i].Custody != "Floor care team – Main Block" {
-				dep.Periods[i].Custody = "Floor care team – Main Block"
+			if dep.Periods[i].Custody != "Sunrise hospital floor-care team" {
+				dep.Periods[i].Custody = "Sunrise hospital floor-care team"
 				changed = true
 			}
 		}
@@ -316,7 +316,7 @@ func relabelDeployments(ctx context.Context, db *mongo.Database) error {
 	if err := cur.Err(); err != nil {
 		return err
 	}
-	fmt.Printf("deployments: updated %d → Floor care team – Main Block\n", modified)
+	fmt.Printf("deployments: updated %d → Sunrise hospital floor-care team\n", modified)
 	return nil
 }
 

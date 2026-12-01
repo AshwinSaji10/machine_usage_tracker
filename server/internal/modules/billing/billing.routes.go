@@ -9,6 +9,7 @@ import (
 
 func RegisterRoutes(mux *http.ServeMux, storage *store.Store, access *auth.Sessions) {
 	c := &controller{store: storage}
+	mux.HandleFunc("GET /api/billing/catalog", access.Require(store.BillingPermission, c.catalog))
 	mux.HandleFunc("GET /api/billing/sessions", access.Require(store.BillingPermission, c.listSessions))
 	mux.HandleFunc("GET /api/billing/escalations", access.Require(store.BillingPermission, c.listEscalations))
 	mux.HandleFunc("GET /api/billing/sessions/{id}", access.Require(store.BillingPermission, c.session))

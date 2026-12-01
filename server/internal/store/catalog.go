@@ -24,15 +24,10 @@ func (s *Store) allocation(ctx context.Context, id bson.ObjectID, at time.Time) 
 	if err := s.db.Collection("machines").FindOne(ctx, bson.M{"_id": id}).Decode(&a.Machine); err != nil {
 		return a, err
 	}
-	var history schema.Deployments
-	if err := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": id}).Decode(&history); err != nil {
+	var err error
+	a.Placement, err = s.currentPlacement(ctx, id, at)
+	if err != nil {
 		return a, err
-	}
-	for _, p := range history.Periods {
-		if p.From.After(at) {
-			break
-		}
-		a.Placement = p
 	}
 	if a.Placement.Site.IsZero() || a.Machine.TypeID.IsZero() {
 		return a, mongo.ErrNoDocuments
@@ -40,8 +35,21 @@ func (s *Store) allocation(ctx context.Context, id bson.ObjectID, at time.Time) 
 	if err := s.db.Collection("sites").FindOne(ctx, bson.M{"_id": a.Placement.Site}).Decode(&a.Site); err != nil {
 		return a, err
 	}
-	err := s.db.Collection("clients").FindOne(ctx, bson.M{"_id": a.Site.ClientID}).Decode(&a.Client)
+	err = s.db.Collection("clients").FindOne(ctx, bson.M{"_id": a.Site.ClientID}).Decode(&a.Client)
 	return a, err
+}
+
+func (s *Store) currentPlacement(ctx context.Context, machine bson.ObjectID, at time.Time) (schema.Placement, error) {
+	var history schema.Deployments
+	if err := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": machine}).Decode(&history); err != nil {
+		return schema.Placement{}, err
+	}
+	for i := len(history.Periods) - 1; i >= 0; i-- {
+		if !history.Periods[i].From.After(at) {
+			return history.Periods[i], nil
+		}
+	}
+	return schema.Placement{}, mongo.ErrNoDocuments
 }
 
 type MachineOption struct {

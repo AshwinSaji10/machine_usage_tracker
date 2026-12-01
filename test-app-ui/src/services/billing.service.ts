@@ -1,6 +1,19 @@
 import { post, request } from "../lib/http";
 import type { SessionRow, Snapshot } from "./session.types";
 
+export type BillingClient = { id: string; name: string };
+export type BillingCatalog = {
+    clients: BillingClient[];
+    machines: {
+        id: string;
+        assetCode: string;
+        name: string;
+        clientName: string;
+        siteName: string;
+        warehouseName?: string;
+    }[];
+};
+
 export type Statement = {
     id: string;
     issuedAt: string;
@@ -25,6 +38,10 @@ type SessionResolve = {
 
 export function fetchBillingSessions(signal: AbortSignal) {
     return request<Snapshot>("/api/billing/sessions", { signal });
+}
+
+export function fetchBillingCatalog(signal: AbortSignal) {
+    return request<BillingCatalog>("/api/billing/catalog", { signal });
 }
 
 export function fetchBillingEscalations(signal: AbortSignal) {

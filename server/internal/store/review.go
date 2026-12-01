@@ -118,7 +118,8 @@ func withoutFlag(flags []string, flag string) []string {
 		}
 	}
 	if len(out) == 0 {
-		return nil
+		// MongoDB requires flags to be an array, including when it is empty.
+		return []string{}
 	}
 	return slices.Clip(out)
 }

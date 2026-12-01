@@ -8,7 +8,7 @@ import (
 )
 
 func TestRoutePermissions(t *testing.T) {
-	testutil.CheckProtectedRoutes(t, store.ManagePermission, []testutil.RouteCase{
+	testutil.CheckCompanyProtectedRoutes(t, store.ManagePermission, []testutil.RouteCase{
 		{Method: "POST", Path: "/api/catalog/rates", Status: 400},
 		{Method: "POST", Path: "/api/catalog/transfers", Status: 400},
 		{Method: "POST", Path: "/api/catalog/master/sites", Status: 400},

@@ -126,9 +126,14 @@ h2 { font-size: 1.27rem; line-height: 1.4; font-weight: 660; }
 .billing-statement-form { display: contents; margin: 0; }
 .billing-statement-fields {
     display: grid;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
     gap: 10px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.billing-statement-fields > label:first-child { grid-column: 1 / -1; }
 @media (max-width: 640px) {
     .billing-statement-fields { grid-template-columns: minmax(0, 1fr); }
 }

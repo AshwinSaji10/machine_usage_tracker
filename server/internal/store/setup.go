@@ -81,7 +81,7 @@ func (s *Store) setupSampleSite(ctx context.Context, u schema.User, role bson.Ob
 	if err != nil {
 		return err
 	}
-	site, err := s.seedRecord(ctx, "sites", bson.M{"code": "MAIN-GL1", "client_id": client}, bson.M{"name": "Main Block – Ground and Level 1", "address": "MG Road, Ernakulam", "timezone": "Asia/Kolkata", "active": true})
+	site, err := s.seedRecord(ctx, "sites", bson.M{"code": "MAIN-GL1", "client_id": client}, bson.M{"name": sunriseName, "address": "MG Road, Ernakulam", "timezone": "Asia/Kolkata", "active": true})
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ func (s *Store) setupSampleSite(ctx context.Context, u schema.User, role bson.Ob
 			}
 		}
 		from := time.Now().UTC().Truncate(time.Second)
-		_, err = s.seedRecord(ctx, "machine_deployments", bson.M{"_id": m.ID}, bson.M{"periods": []schema.Placement{{ID: bson.NewObjectID(), From: from, Site: site, Custody: "Floor care team – Main Block"}}})
+		_, err = s.seedRecord(ctx, "machine_deployments", bson.M{"_id": m.ID}, bson.M{"periods": []schema.Placement{{ID: bson.NewObjectID(), From: from, Site: site, Custody: "Hospital floor-care team"}}})
 		if err != nil {
 			return err
 		}
