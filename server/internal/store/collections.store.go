@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"collectionmanager/internal/schema"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -54,6 +55,41 @@ func (r Records) Get(id bson.ObjectID) (bson.M, error) {
 	return r.Definition.Document(record), nil
 }
 
+func (r Records) Insert(input map[string]json.RawMessage) (bson.M, error) {
+	return r.save(input, bson.NewObjectID(), false)
+}
+
+func (r Records) Replace(id bson.ObjectID, input map[string]json.RawMessage) (bson.M, error) {
+	return r.save(input, id, true)
+}
+
+func (r Records) Delete(id bson.ObjectID) error {
+	r.store.writes.Lock()
+	defer r.store.writes.Unlock()
+	for _, c := range schema.Collections() {
+		for _, f := range c.Fields {
+			if f.Target != r.Definition.Name {
+				continue
+			}
+			count, err := r.store.db.Collection(c.Name).CountDocuments(r.ctx, bson.M{f.Name: id.Hex()}, options.Count().SetLimit(1))
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return fmt.Errorf("%w by %s.%s", ErrRecordInUse, c.Name, f.Name)
+			}
+		}
+	}
+	res, err := r.collection.DeleteOne(r.ctx, bson.M{"_id": id})
+	if err != nil {
+		return err
+	}
+	if res.DeletedCount == 0 {
+		return ErrRecordMissing
+	}
+	return nil
+}
+
 func (r Records) validateReferences(doc bson.M) error {
 	for _, f := range r.Definition.Fields {
 		value, present := doc[f.Name]
@@ -83,14 +119,6 @@ func (r Records) validateReferences(doc bson.M) error {
 		}
 	}
 	return nil
-}
-
-func (r Records) Insert(input map[string]json.RawMessage) (bson.M, error) {
-	return r.save(input, bson.NewObjectID(), false)
-}
-
-func (r Records) Replace(id bson.ObjectID, input map[string]json.RawMessage) (bson.M, error) {
-	return r.save(input, id, true)
 }
 
 func (r Records) save(input map[string]json.RawMessage, id bson.ObjectID, replace bool) (bson.M, error) {
@@ -129,31 +157,4 @@ func (r Records) replace(id bson.ObjectID, record any) (*mongo.UpdateResult, err
 		return r.collection.UpdateOne(r.ctx, filter, update)
 	}
 	return r.collection.ReplaceOne(r.ctx, filter, record)
-}
-
-func (r Records) Delete(id bson.ObjectID) error {
-	r.store.writes.Lock()
-	defer r.store.writes.Unlock()
-	for _, c := range schema.Collections() {
-		for _, f := range c.Fields {
-			if f.Target != r.Definition.Name {
-				continue
-			}
-			count, err := r.store.db.Collection(c.Name).CountDocuments(r.ctx, bson.M{f.Name: id.Hex()}, options.Count().SetLimit(1))
-			if err != nil {
-				return err
-			}
-			if count > 0 {
-				return fmt.Errorf("%w by %s.%s", ErrRecordInUse, c.Name, f.Name)
-			}
-		}
-	}
-	res, err := r.collection.DeleteOne(r.ctx, bson.M{"_id": id})
-	if err != nil {
-		return err
-	}
-	if res.DeletedCount == 0 {
-		return ErrRecordMissing
-	}
-	return nil
 }

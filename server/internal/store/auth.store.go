@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -9,12 +12,15 @@ import (
 	"time"
 
 	"collectionmanager/internal/schema"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"golang.org/x/crypto/bcrypt"
 )
 
 const OperatePermission = "machine.sessions.operate"
+
 const LoginLifetime = 12 * time.Hour
 
 var ErrUnauthenticated = errors.New("sign in required")
@@ -25,6 +31,73 @@ type Identity struct {
 	Name        string        `json:"name"`
 	Grants      []Grant       `json:"-"`
 	Permissions []string      `json:"permissions"`
+}
+
+const ReviewPermission = "machine.sessions.approve"
+
+const BillingPermission = "machine.billing.issue"
+
+const ServicePermission = "machine.maintenance.record"
+
+var ErrScope = errors.New("access outside assigned scope")
+
+type Grant struct {
+	Permission, Scope string
+	Target            bson.ObjectID
+}
+
+func (s *Store) Login(ctx context.Context, email, password string) (Identity, string, error) {
+	var user schema.User
+	err := s.db.Collection("users").FindOne(ctx, bson.M{"email": normalizeEmail(email)}).Decode(&user)
+	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+		return Identity{}, "", err
+	}
+	if user.PasswordHash == nil || len(password) > 72 || bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte(password)) != nil {
+		return Identity{}, "", ErrUnauthenticated
+	}
+	id, err := s.identity(ctx, user)
+	if err != nil {
+		return Identity{}, "", err
+	}
+	token := rand.Text()
+	id.ExpiresAt = time.Now().UTC().Add(LoginLifetime)
+	_, err = s.db.Collection("login_sessions").InsertOne(ctx, bson.M{"_id": tokenKey(token), "user_id": user.ID, "expires_at": id.ExpiresAt})
+	return id, token, err
+}
+
+func (s *Store) CurrentUser(ctx context.Context, token string) (Identity, error) {
+	var session struct {
+		Expires time.Time     `bson:"expires_at"`
+		UserID  bson.ObjectID `bson:"user_id"`
+	}
+	err := s.db.Collection("login_sessions").FindOne(ctx, bson.M{"_id": tokenKey(token), "expires_at": bson.M{"$gt": time.Now()}}).Decode(&session)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return Identity{}, ErrUnauthenticated
+	}
+	if err != nil {
+		return Identity{}, err
+	}
+	var u schema.User
+	err = s.db.Collection("users").FindOne(ctx, bson.M{"_id": session.UserID}).Decode(&u)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return Identity{}, ErrUnauthenticated
+	}
+	if err != nil {
+		return Identity{}, err
+	}
+	identity, err := s.identity(ctx, u)
+	identity.ExpiresAt = session.Expires
+	return identity, err
+}
+
+func (s *Store) Logout(ctx context.Context, token string) error {
+	_, err := s.db.Collection("login_sessions").DeleteOne(ctx, bson.M{"_id": tokenKey(token)})
+	return err
+}
+
+func tokenKey(token string) string {
+	digest := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(digest[:])
 }
 
 func normalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
@@ -150,3 +223,39 @@ func (s *Store) identity(ctx context.Context, user schema.User) (Identity, error
 	result.Permissions = slices.Compact(result.Permissions)
 	return result, cur.Err()
 }
+
+func (u Identity) allows(code string, client, site bson.ObjectID) bool {
+	for _, g := range u.Grants {
+		if g.Permission != code {
+			continue
+		}
+		if g.Scope == "company" || (g.Scope == "client" && !client.IsZero() && g.Target == client) || (g.Scope == "site" && !site.IsZero() && g.Target == site) {
+			return true
+		}
+	}
+	return false
+}
+
+func (u Identity) clientBilling(client bson.ObjectID) bool {
+	return u.allows(BillingPermission, client, bson.NilObjectID)
+}
+
+func (u Identity) scopeFilter(code string) bson.M {
+	clients, sites := []bson.ObjectID{}, []bson.ObjectID{}
+	for _, g := range u.Grants {
+		if g.Permission != code {
+			continue
+		}
+		switch g.Scope {
+		case "company":
+			return bson.M{}
+		case "client":
+			clients = append(clients, g.Target)
+		case "site":
+			sites = append(sites, g.Target)
+		}
+	}
+	return bson.M{"$or": bson.A{bson.M{"site_id": bson.M{"$in": sites}}, bson.M{"client_id": bson.M{"$in": clients}}}}
+}
+
+func hasPermission(u Identity, p string) bool { return slices.Contains(u.Permissions, p) }

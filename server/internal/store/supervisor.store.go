@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"collectionmanager/internal/schema"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -19,17 +20,6 @@ type QueueQuery struct {
 	Group        string
 	Page         int
 	Client, Site bson.ObjectID
-}
-
-func (q QueueQuery) filters() bson.M {
-	f := bson.M{}
-	if !q.Client.IsZero() {
-		f["client_id"] = q.Client
-	}
-	if !q.Site.IsZero() {
-		f["site_id"] = q.Site
-	}
-	return f
 }
 
 type QueueOption struct {
@@ -62,23 +52,21 @@ type QueuePage struct {
 	Rows     []QueueRow     `json:"rows"`
 }
 
-// Classify resolved sessions first: their historical flags remain on the record.
-func reviewGroup() bson.M {
-	closed := bson.M{"$ne": bson.A{bson.M{"$ifNull": bson.A{"$stopped_at", nil}}, nil}}
-	clean := bson.M{"$eq": bson.A{bson.M{"$size": bson.M{"$ifNull": bson.A{"$flags", bson.A{}}}}, 0}}
-	return bson.M{"$switch": bson.M{"branches": bson.A{
-		bson.M{"case": bson.M{"$in": bson.A{"$status", bson.A{"approved", "rejected"}}}, "then": "reviewed"},
-		bson.M{"case": bson.M{"$and": bson.A{closed, clean, "$priced", bson.M{"$eq": bson.A{"$status", "pending"}}}}, "then": "ready"},
-		bson.M{"case": bson.M{"$and": bson.A{bson.M{"$not": bson.A{closed}}, clean, bson.M{"$eq": bson.A{"$status", "running"}}}}, "then": "running"},
-	}, "default": "exceptions"}}
+type FinancialTotal struct {
+	Status   string `json:"status"`
+	Currency string `json:"currency"`
+	Amount   string `json:"amount"`
 }
 
-func queueOptions(field string, match bson.M) bson.A {
-	return bson.A{
-		bson.M{"$match": match},
-		bson.M{"$group": bson.M{"_id": "$" + field + "_id", "name": bson.M{"$max": "$" + field + "_name"}}},
-		bson.M{"$sort": bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}},
-	}
+type ApprovalItem struct {
+	ID       string `json:"id"`
+	Revision int64  `json:"revision"`
+}
+
+type ApprovalResult struct {
+	ID       string `json:"id"`
+	Approved bool   `json:"approved"`
+	Reason   string `json:"reason,omitempty"`
 }
 
 func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (QueuePage, error) {
@@ -153,12 +141,6 @@ func (s *Store) SupervisorSession(ctx context.Context, u Identity, id string) (s
 	return row, err
 }
 
-type FinancialTotal struct {
-	Status   string `json:"status"`
-	Currency string `json:"currency"`
-	Amount   string `json:"amount"`
-}
-
 // Read only price inputs when the financial summary is requested. Live runs use
 // the same as-of time and agreement pricing as the individual session detail.
 func (s *Store) SupervisorTotals(ctx context.Context, u Identity, q QueueQuery) ([]FinancialTotal, error) {
@@ -208,16 +190,6 @@ func (s *Store) SupervisorTotals(ctx context.Context, u Identity, q QueueQuery) 
 	return out, cur.Err()
 }
 
-type ApprovalItem struct {
-	ID       string `json:"id"`
-	Revision int64  `json:"revision"`
-}
-type ApprovalResult struct {
-	ID       string `json:"id"`
-	Approved bool   `json:"approved"`
-	Reason   string `json:"reason,omitempty"`
-}
-
 func (s *Store) ApproveNormal(ctx context.Context, u Identity, items []ApprovalItem) ([]ApprovalResult, error) {
 	if len(items) < 1 || len(items) > SupervisorPageSize {
 		return nil, bad("select between 1 and 10 sessions")
@@ -248,4 +220,38 @@ func (s *Store) ApproveNormal(ctx context.Context, u Identity, items []ApprovalI
 		out = append(out, result)
 	}
 	return out, nil
+}
+
+func (s *Store) Review(ctx context.Context, u Identity, id string, d Decision) (schema.Session, error) {
+	return s.review(ctx, u, id, d, false, ReviewPermission)
+}
+
+func (q QueueQuery) filters() bson.M {
+	f := bson.M{}
+	if !q.Client.IsZero() {
+		f["client_id"] = q.Client
+	}
+	if !q.Site.IsZero() {
+		f["site_id"] = q.Site
+	}
+	return f
+}
+
+// Classify resolved sessions first: their historical flags remain on the record.
+func reviewGroup() bson.M {
+	closed := bson.M{"$ne": bson.A{bson.M{"$ifNull": bson.A{"$stopped_at", nil}}, nil}}
+	clean := bson.M{"$eq": bson.A{bson.M{"$size": bson.M{"$ifNull": bson.A{"$flags", bson.A{}}}}, 0}}
+	return bson.M{"$switch": bson.M{"branches": bson.A{
+		bson.M{"case": bson.M{"$in": bson.A{"$status", bson.A{"approved", "rejected"}}}, "then": "reviewed"},
+		bson.M{"case": bson.M{"$and": bson.A{closed, clean, "$priced", bson.M{"$eq": bson.A{"$status", "pending"}}}}, "then": "ready"},
+		bson.M{"case": bson.M{"$and": bson.A{bson.M{"$not": bson.A{closed}}, clean, bson.M{"$eq": bson.A{"$status", "running"}}}}, "then": "running"},
+	}, "default": "exceptions"}}
+}
+
+func queueOptions(field string, match bson.M) bson.A {
+	return bson.A{
+		bson.M{"$match": match},
+		bson.M{"$group": bson.M{"_id": "$" + field + "_id", "name": bson.M{"$max": "$" + field + "_name"}}},
+		bson.M{"$sort": bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}},
+	}
 }

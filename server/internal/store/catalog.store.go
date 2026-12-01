@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -30,6 +31,32 @@ type MasterInput struct {
 	User         bson.ObjectID `json:"userId"`
 	Scope        string        `json:"scope"`
 	Target       bson.ObjectID `json:"scopeId"`
+}
+
+type Transfer struct {
+	Machine   bson.ObjectID `json:"machineId"`
+	Site      bson.ObjectID `json:"siteId"`
+	Warehouse bson.ObjectID `json:"warehouseId"`
+	From      time.Time     `json:"from"`
+	Custody   string        `json:"custody"`
+}
+
+const ManagePermission = "machine.catalog.manage"
+
+type RateChange struct {
+	Client    bson.ObjectID `json:"clientId"`
+	Type      bson.ObjectID `json:"machineTypeId"`
+	From      time.Time     `json:"from"`
+	Until     *time.Time    `json:"until"`
+	Hourly    string        `json:"hourly"`
+	Agreement string        `json:"agreement"`
+}
+
+type allocation struct {
+	Machine   schema.Machine
+	Placement schema.Placement
+	Site      schema.Site
+	Client    schema.Client
 }
 
 // Master-data administration and access grants are restricted to explicit company-wide authority.
@@ -135,4 +162,101 @@ func (s *Store) SetMachineTypeServiceHours(ctx context.Context, u Identity, id b
 		return row, ErrRecordMissing
 	}
 	return row, err
+}
+
+func (s *Store) Transfer(ctx context.Context, u Identity, t Transfer) error {
+	// Transfers can cross client boundaries and require company-wide custody authority.
+	if !u.allows(ManagePermission, bson.NilObjectID, bson.NilObjectID) {
+		return ErrScope
+	}
+	if t.Site.IsZero() == t.Warehouse.IsZero() || t.From.IsZero() || strings.TrimSpace(t.Custody) == "" {
+		return bad("provide one destination, effective time and custody details")
+	}
+	if err := s.exists(ctx, "machines", t.Machine); err != nil {
+		return err
+	}
+	var err error
+	if t.Site.IsZero() {
+		err = s.exists(ctx, "warehouses", t.Warehouse)
+	} else {
+		err = s.exists(ctx, "sites", t.Site)
+	}
+	if err != nil {
+		return err
+	}
+	s.writes.Lock()
+	defer s.writes.Unlock()
+	err = s.db.Collection("machine_sessions").FindOne(ctx, bson.M{"machine_id": t.Machine, "$or": bson.A{bson.M{"stopped_at": bson.M{"$exists": false}}, bson.M{"stopped_at": bson.M{"$gt": t.From}}}}).Err()
+	if err == nil {
+		return bad("stop the machine and transfer after its recorded work")
+	}
+	if !errors.Is(err, mongo.ErrNoDocuments) {
+		return err
+	}
+	return s.appendPeriod(ctx, "machine_deployments", "periods", bson.M{"_id": t.Machine}, nil, t.From, schema.Placement{ID: bson.NewObjectID(), Site: t.Site, Warehouse: t.Warehouse, From: t.From, Custody: t.Custody})
+}
+
+func (s *Store) AddRate(ctx context.Context, u Identity, c RateChange) error {
+	if !u.allows(ManagePermission, c.Client, bson.NilObjectID) {
+		return ErrScope
+	}
+	hourly, err := bson.ParseDecimal128(c.Hourly)
+	if err != nil || hourly.IsNaN() || hourly.IsInf() != 0 || strings.HasPrefix(hourly.String(), "-") || c.From.IsZero() || (c.Until != nil && !c.Until.After(c.From)) || strings.TrimSpace(c.Agreement) == "" {
+		return bad("invalid hourly rate, agreement or effective period")
+	}
+	if err = s.exists(ctx, "clients", c.Client); err != nil {
+		return err
+	}
+	if err = s.exists(ctx, "machine_types", c.Type); err != nil {
+		return err
+	}
+	return s.appendPeriod(ctx, "client_machine_rates", "versions", bson.M{"client_id": c.Client, "machine_type_id": c.Type}, bson.M{"currency": "INR"}, c.From, schema.Rate{ID: bson.NewObjectID(), From: c.From, Until: c.Until, Hourly: hourly, Agreement: c.Agreement})
+}
+
+func (s *Store) allocation(ctx context.Context, id bson.ObjectID, at time.Time) (allocation, error) {
+	var a allocation
+	if err := s.db.Collection("machines").FindOne(ctx, bson.M{"_id": id}).Decode(&a.Machine); err != nil {
+		return a, err
+	}
+	var err error
+	a.Placement, err = s.currentPlacement(ctx, id, at)
+	if err != nil {
+		return a, err
+	}
+	if a.Placement.Site.IsZero() || a.Machine.TypeID.IsZero() {
+		return a, mongo.ErrNoDocuments
+	}
+	if err := s.db.Collection("sites").FindOne(ctx, bson.M{"_id": a.Placement.Site}).Decode(&a.Site); err != nil {
+		return a, err
+	}
+	err = s.db.Collection("clients").FindOne(ctx, bson.M{"_id": a.Site.ClientID}).Decode(&a.Client)
+	return a, err
+}
+
+func (s *Store) currentPlacement(ctx context.Context, machine bson.ObjectID, at time.Time) (schema.Placement, error) {
+	var history schema.Deployments
+	if err := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": machine}).Decode(&history); err != nil {
+		return schema.Placement{}, err
+	}
+	for i := len(history.Periods) - 1; i >= 0; i-- {
+		if !history.Periods[i].From.After(at) {
+			return history.Periods[i], nil
+		}
+	}
+	return schema.Placement{}, mongo.ErrNoDocuments
+}
+
+// Append with a conditional upsert. The identity index prevents parallel writers
+// from creating alternative timelines for the same machine or agreement.
+func (s *Store) appendPeriod(ctx context.Context, coll, field string, filter, defaults bson.M, from time.Time, entry any) error {
+	filter[field+".from"] = bson.M{"$not": bson.M{"$gte": from}}
+	update := bson.M{"$push": bson.M{field: entry}}
+	if len(defaults) > 0 {
+		update["$setOnInsert"] = defaults
+	}
+	_, err := s.db.Collection(coll).UpdateOne(ctx, filter, update, options.UpdateOne().SetUpsert(true))
+	if mongo.IsDuplicateKeyError(err) {
+		return ErrConflict
+	}
+	return err
 }

@@ -1,12 +1,13 @@
 package store
 
 import (
-	"collectionmanager/internal/schema"
 	"context"
 	"errors"
 	"sort"
 	"strings"
 	"time"
+
+	"collectionmanager/internal/schema"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -58,59 +59,6 @@ type MyServiceHistoryPage struct {
 	PageSize int                   `json:"pageSize"`
 	Count    int64                 `json:"count"`
 	Rows     []MyServiceHistoryRow `json:"rows"`
-}
-
-func (s *Store) canService(ctx context.Context, u Identity, m bson.ObjectID, at time.Time) (bool, error) {
-	var d schema.Deployments
-	if err := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": m}).Decode(&d); err != nil {
-		return false, err
-	}
-	for i := len(d.Periods) - 1; i >= 0; i-- {
-		p := d.Periods[i]
-		if p.From.After(at) {
-			continue
-		}
-		if !p.Warehouse.IsZero() {
-			for _, g := range u.Grants {
-				if g.Permission == ServicePermission && (g.Scope == "company" || g.Scope == "warehouse" && g.Target == p.Warehouse) {
-					return true, nil
-				}
-			}
-			return false, nil
-		}
-		var site schema.Site
-		err := s.db.Collection("sites").FindOne(ctx, bson.M{"_id": p.Site}).Decode(&site)
-		return u.allows(ServicePermission, site.ClientID, site.ID), err
-	}
-	return false, nil
-}
-
-func (s *Store) placementLabels(ctx context.Context, machine bson.ObjectID, at time.Time) (siteName, warehouseName string, err error) {
-	a, err := s.allocation(ctx, machine, at)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		var d schema.Deployments
-		if findErr := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": machine}).Decode(&d); findErr != nil {
-			return "", "", findErr
-		}
-		for i := len(d.Periods) - 1; i >= 0; i-- {
-			p := d.Periods[i]
-			if p.From.After(at) {
-				continue
-			}
-			if !p.Warehouse.IsZero() {
-				var w schema.Warehouse
-				if err := s.db.Collection("warehouses").FindOne(ctx, bson.M{"_id": p.Warehouse}).Decode(&w); err != nil {
-					return "", "", err
-				}
-				return "", w.Name, nil
-			}
-		}
-		return "", "", nil
-	}
-	if err != nil {
-		return "", "", err
-	}
-	return a.Site.Name, "", nil
 }
 
 func (s *Store) Service(ctx context.Context, u Identity, id, m bson.ObjectID, notes string, imageURLs []string) (schema.Service, error) {
@@ -349,4 +297,57 @@ func (s *Store) Meters(ctx context.Context, u Identity) ([]ServiceMeter, error) 
 		return out[i].Name < out[j].Name
 	})
 	return out, nil
+}
+
+func (s *Store) canService(ctx context.Context, u Identity, m bson.ObjectID, at time.Time) (bool, error) {
+	var d schema.Deployments
+	if err := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": m}).Decode(&d); err != nil {
+		return false, err
+	}
+	for i := len(d.Periods) - 1; i >= 0; i-- {
+		p := d.Periods[i]
+		if p.From.After(at) {
+			continue
+		}
+		if !p.Warehouse.IsZero() {
+			for _, g := range u.Grants {
+				if g.Permission == ServicePermission && (g.Scope == "company" || g.Scope == "warehouse" && g.Target == p.Warehouse) {
+					return true, nil
+				}
+			}
+			return false, nil
+		}
+		var site schema.Site
+		err := s.db.Collection("sites").FindOne(ctx, bson.M{"_id": p.Site}).Decode(&site)
+		return u.allows(ServicePermission, site.ClientID, site.ID), err
+	}
+	return false, nil
+}
+
+func (s *Store) placementLabels(ctx context.Context, machine bson.ObjectID, at time.Time) (siteName, warehouseName string, err error) {
+	a, err := s.allocation(ctx, machine, at)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		var d schema.Deployments
+		if findErr := s.db.Collection("machine_deployments").FindOne(ctx, bson.M{"_id": machine}).Decode(&d); findErr != nil {
+			return "", "", findErr
+		}
+		for i := len(d.Periods) - 1; i >= 0; i-- {
+			p := d.Periods[i]
+			if p.From.After(at) {
+				continue
+			}
+			if !p.Warehouse.IsZero() {
+				var w schema.Warehouse
+				if err := s.db.Collection("warehouses").FindOne(ctx, bson.M{"_id": p.Warehouse}).Decode(&w); err != nil {
+					return "", "", err
+				}
+				return "", w.Name, nil
+			}
+		}
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return a.Site.Name, "", nil
 }
