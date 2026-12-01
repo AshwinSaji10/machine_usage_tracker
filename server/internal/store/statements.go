@@ -4,7 +4,6 @@ import (
 	"collectionmanager/internal/schema"
 	"context"
 	"errors"
-	"fmt"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -72,10 +71,11 @@ func (s *Store) Issue(ctx context.Context, u Identity, input StatementRequest) (
 	}
 	_, err = coll.InsertOne(ctx, st)
 	if mongo.IsDuplicateKeyError(err) {
-		if e := coll.FindOne(ctx, bson.M{"_id": st.ID}).Decode(&st); e == nil {
-			return st, nil
+		// Another request may have issued this exact client and period.
+		findErr := coll.FindOne(ctx, bson.M{"_id": st.ID}).Decode(&st)
+		if !errors.Is(findErr, mongo.ErrNoDocuments) {
+			return st, findErr
 		}
-		return st, fmt.Errorf("%w: a run is already on an issued statement", ErrConflict)
 	}
 	return st, err
 }

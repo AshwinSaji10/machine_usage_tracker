@@ -46,9 +46,16 @@ function IssueStatementModal({
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const [client, setClient] = useState("");
+    const [fromDate, setFromDate] = useState("");
+    const [throughDate, setThroughDate] = useState("");
     const [statement, setStatement] = useState<Statement | null>(null);
     const [error, setError] = useState("");
-    const canIssue = clients.some((option) => option.id === client);
+    const fromTime = indiaMidnight(fromDate);
+    const throughTime = indiaMidnight(throughDate);
+    const hasFrom = Number.isFinite(fromTime);
+    const reversed = throughTime < fromTime;
+    const canIssue = clients.some((option) => option.id === client)
+        && hasFrom && Number.isFinite(throughTime) && !reversed;
 
     useEffect(() => {
         const node = dialog.current;
@@ -79,9 +86,8 @@ function IssueStatementModal({
                     if (!canIssue || busy) return;
                     setStatement(null);
                     setError("");
-                    const values = new FormData(e.currentTarget);
-                    const from = new Date(String(values.get("from")) + "T00:00:00+05:30");
-                    const to = new Date(Date.parse(String(values.get("to")) + "T00:00:00+05:30") + 86400000);
+                    const from = new Date(fromTime);
+                    const to = new Date(throughTime + 86400000);
                     void submit(async () => {
                         try {
                             setStatement(await issueStatement({ clientId: client, from, to }));
@@ -105,11 +111,28 @@ function IssueStatementModal({
                         </label>
                         <label>
                             From (India time)
-                            <input type="date" name="from" required />
+                            <input type="date" name="from" required value={fromDate} onChange={(event) => {
+                                const value = event.target.value;
+                                setFromDate(value);
+                                const nextFrom = indiaMidnight(value);
+                                if (!Number.isFinite(nextFrom) || throughTime < nextFrom) setThroughDate("");
+                            }} />
                         </label>
                         <label>
                             Through (India time)
-                            <input type="date" name="to" required />
+                            <input
+                                type="date"
+                                name="to"
+                                required
+                                disabled={!hasFrom}
+                                min={hasFrom ? fromDate : undefined}
+                                value={throughDate}
+                                aria-invalid={reversed || undefined}
+                                aria-describedby={!hasFrom || reversed ? "statement-through-hint" : undefined}
+                                onChange={(event) => setThroughDate(event.target.value)}
+                            />
+                            {!hasFrom && <small id="statement-through-hint">Select a From date first.</small>}
+                            {reversed && <small id="statement-through-hint" role="alert">Through must be on or after From.</small>}
                         </label>
                     </fieldset>
                     {error && <p role="alert">{error}</p>}
@@ -134,4 +157,8 @@ function IssueStatementModal({
         </dialog>,
         document.body,
     );
+}
+
+function indiaMidnight(date: string) {
+    return Date.parse(date + "T00:00:00+05:30");
 }

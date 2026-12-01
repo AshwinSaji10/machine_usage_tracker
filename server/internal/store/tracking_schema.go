@@ -125,7 +125,6 @@ func (s *Store) initializeTracking(ctx context.Context) error {
 		{"machine_sessions", "machine_id started_at", false, false},
 		{"machine_sessions", "site_id started_at", false, false},
 		{"machine_sessions", "client_id status stopped_at", false, false},
-		{"billing_statements", "session_ids", true, false},
 		{"maintenance_services", "machine_id serviced_at", false, false},
 		{"maintenance_services", "serviced_by serviced_at", false, false},
 	} {
@@ -139,6 +138,15 @@ func (s *Store) initializeTracking(ctx context.Context) error {
 		}
 		if _, err := s.db.Collection(i.collection).Indexes().CreateOne(ctx, mongo.IndexModel{Keys: keys, Options: opt}); err != nil {
 			return err
+		}
+	}
+	// Older databases allowed a session to appear on only one statement.
+	// Keep the statements and their session references, and drop that restriction.
+	for _, name := range []string{"session_ids_1", "lines._id_1"} {
+		err := s.db.RunCommand(ctx, bson.D{{Key: "dropIndexes", Value: "billing_statements"}, {Key: "index", Value: name}}).Err()
+		var indexErr mongo.CommandError
+		if err != nil && (!errors.As(err, &indexErr) || !indexErr.HasErrorCode(27)) {
+			return fmt.Errorf("remove legacy billing index %s: %w", name, err)
 		}
 	}
 	for code, label := range map[string]string{OperatePermission: "Operate machines", ReviewPermission: "Approve machine usage", BillingPermission: "Issue client statements", ServicePermission: "Record machine service", ManagePermission: "Manage tracking masters"} {

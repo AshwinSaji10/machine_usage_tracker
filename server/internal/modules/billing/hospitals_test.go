@@ -15,6 +15,8 @@ import (
 	"collectionmanager/internal/schema"
 	"collectionmanager/internal/store"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func TestHospitalScopesAndBilling(t *testing.T) {
@@ -169,6 +171,28 @@ func TestHospitalScopesAndBilling(t *testing.T) {
 		if err != nil || count != want {
 			t.Fatalf("%s count got %d, want %d, err=%v", collection, count, want, err)
 		}
+	}
+	// Simulate an existing database with both legacy unique indexes.
+	for _, field := range []string{"session_ids", "lines._id"} {
+		if _, err := db.Collection("billing_statements").Indexes().CreateOne(ctx, mongo.IndexModel{
+			Keys: bson.D{{Key: field, Value: 1}}, Options: options.Index().SetUnique(true),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := storage.Initialize(ctx); err != nil {
+		t.Fatal(err)
+	}
+	kimsClient := clients["KIMS Multispeciality Hospital"]
+	fullPeriod := store.StatementRequest{Client: kimsClient, From: from, To: from.AddDate(0, 1, 0)}
+	overlapPeriod := store.StatementRequest{Client: kimsClient, From: from.AddDate(0, 0, 27), To: fullPeriod.To}
+	var original, overlap, retrieved schema.Statement
+	request(billing, "POST", "/api/billing/statements", fullPeriod, 200, &original)
+	request(billing, "POST", "/api/billing/statements", overlapPeriod, 200, &overlap)
+	request(billing, "POST", "/api/billing/statements", overlapPeriod, 200, &retrieved)
+	if original.ID == overlap.ID || overlap.ID != retrieved.ID || len(original.Lines) != 1 || len(overlap.Lines) != 1 ||
+		original.Lines[0].ID != overlap.Lines[0].ID || original.Total != overlap.Total || overlap.Total != retrieved.Total {
+		t.Fatalf("overlapping range or re-download returned unexpected statements")
 	}
 	request(sunrise, "GET", "/api/operator/machines/by-code?code=VAC-031", nil, 200, nil)
 	start.Machine, start.Offline, start.At = machines["VAC-031"], false, time.Now().UTC().Truncate(time.Second)
