@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { WorkCard } from "../../../components/WorkCard";
 import { duration, stamp } from "../../../lib/time";
 import type { SessionRow } from "../../../services/session.types";
+import { sessionLocation } from "../sessionLocation";
 
 export function SessionCard({
     row,
@@ -20,7 +21,7 @@ export function SessionCard({
                 {row.machineName} · {row.assetCode}
             </h2>
             <p>
-                {row.clientName} / {row.siteName}
+                {sessionLocation(row)}
             </p>
             <p>
                 {stamp(row.startedAt)} – {row.stoppedAt ? stamp(row.stoppedAt) : "Running"}

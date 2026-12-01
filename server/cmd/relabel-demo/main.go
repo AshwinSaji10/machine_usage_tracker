@@ -223,8 +223,8 @@ func relabelMachines(ctx context.Context, db *mongo.Database) error {
 		name     string
 		kind     string
 	}{
-		{[]string{"SCB-014", "SC-001", "SCTEST-SC01"}, "SCB-014", "Battery scrubber – ward corridors", "Floor scrubber"},
-		{[]string{"VAC-027", "VC-002", "SCTEST-SC02"}, "VAC-027", "Wet/dry vacuum – OT annex", "Wet/dry vacuum"},
+		{[]string{"SCB-014", "SC-001", "SCTEST-SC01"}, "SCB-014", "Battery scrubber", "Floor scrubber"},
+		{[]string{"VAC-027", "VC-002", "SCTEST-SC02"}, "VAC-027", "Wet/dry vacuum", "Wet/dry vacuum"},
 	}
 	for _, t := range targets {
 		var m schema.Machine

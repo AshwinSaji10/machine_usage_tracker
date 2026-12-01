@@ -51,18 +51,27 @@ func (s *Store) SetupHospitals(ctx context.Context, outputDir string) (HospitalD
 
 	from := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	assets := []struct {
-		hospital                      demoHospital
-		code, name, kind, model, rate string
+		hospital                               demoHospital
+		code, name, kind, model, rate, oldName string
 	}{
-		{sunrise, "SCB-014", "Battery scrubber – ward corridors", "Floor scrubber", "BD 50/50 C Bp Classic", "600.00"},
-		{sunrise, "VAC-027", "Wet/dry vacuum – OT annex", "Wet/dry vacuum", "NT 30/1 Tact Te L", "480.00"},
-		{sunrise, "VAC-031", "Wet/dry vacuum – outpatient clinics", "Wet/dry vacuum", "NT 30/1 Tact Te L", "480.00"},
-		{kims, "SCB-042", "Battery scrubber – facilities team", "Floor scrubber", "BD 50/50 C Bp Classic", "650.00"},
-		{kims, "VAC-048", "Wet/dry vacuum – facilities team", "Wet/dry vacuum", "NT 30/1 Tact Te L", "500.00"},
+		{sunrise, "SCB-014", "Battery scrubber", "Floor scrubber", "BD 50/50 C Bp Classic", "600.00", "Battery scrubber – ward corridors"},
+		{sunrise, "VAC-027", "Wet/dry vacuum", "Wet/dry vacuum", "NT 30/1 Tact Te L", "480.00", "Wet/dry vacuum – OT annex"},
+		{sunrise, "VAC-031", "Wet/dry vacuum", "Wet/dry vacuum", "NT 30/1 Tact Te L", "480.00", "Wet/dry vacuum – outpatient clinics"},
+		{kims, "SCB-042", "Battery scrubber – facilities team", "Floor scrubber", "BD 50/50 C Bp Classic", "650.00", ""},
+		{kims, "VAC-048", "Wet/dry vacuum – facilities team", "Wet/dry vacuum", "NT 30/1 Tact Te L", "500.00", ""},
 	}
 	for _, asset := range assets {
 		if err := s.demoAsset(ctx, asset.hospital, from, asset.code, asset.name, asset.kind, asset.model, asset.rate); err != nil {
 			return files, err
+		}
+		if asset.oldName != "" {
+			_, err := s.db.Collection("machines").UpdateOne(ctx,
+				bson.M{"asset_code": asset.code, "machine_name": asset.oldName},
+				bson.M{"$set": bson.M{"machine_name": asset.name}},
+			)
+			if err != nil {
+				return files, err
+			}
 		}
 	}
 	for _, fixture := range []struct {

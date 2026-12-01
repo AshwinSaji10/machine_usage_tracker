@@ -61,8 +61,8 @@ func (s *Store) SetupOperator(ctx context.Context, email, name, password string)
 	}
 	codes := []string{}
 	for _, m := range []struct{ code, name, kind string }{
-		{"SCB-014", "Battery scrubber – ward corridors", "Floor scrubber"},
-		{"VAC-027", "Wet/dry vacuum – OT annex", "Wet/dry vacuum"},
+		{"SCB-014", "Battery scrubber", "Floor scrubber"},
+		{"VAC-027", "Wet/dry vacuum", "Wet/dry vacuum"},
 	} {
 		_, err := s.db.Collection("machines").UpdateOne(ctx, bson.M{"asset_code": m.code}, bson.M{"$setOnInsert": bson.M{"machine_name": m.name, "machine_type": m.kind, "purchase_date": "2026-11-20"}}, options.UpdateOne().SetUpsert(true))
 		if err != nil {

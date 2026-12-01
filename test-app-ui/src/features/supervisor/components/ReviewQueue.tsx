@@ -77,7 +77,7 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
                         onChange={e => toggle(row, e.target.checked)} />}
                     <div className="queue-description">
                         <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
-                        <p>{row.clientName} / {row.siteName} · {stamp(row.startedAt)}</p>
+                        <p>{sessionLocation(row)} · {stamp(row.startedAt)}</p>
                         {group === "exceptions" && <p className="queue-warning">{exceptionReason(row)}</p>}
                         {!row.stoppedAt && <p>Running · {duration(Date.parse(asOf) - Date.parse(row.startedAt))}</p>}
                         {group === "reviewed" && <p className="queue-outcome">{row.status}</p>}
@@ -106,3 +106,4 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
         )}
     </>;
 }
+import { sessionLocation } from "../../sessions/sessionLocation";

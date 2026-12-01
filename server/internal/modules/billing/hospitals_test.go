@@ -85,6 +85,7 @@ func TestHospitalScopesAndBilling(t *testing.T) {
 	}
 	sunrise, operator := login("sunrise.operator")
 	kims, _ := login("kims.operator")
+	sunriseNames := map[string]string{"SCB-014": "Battery scrubber", "VAC-027": "Wet/dry vacuum", "VAC-031": "Wet/dry vacuum"}
 	for _, item := range []struct {
 		cookie *http.Cookie
 		count  int
@@ -94,6 +95,15 @@ func TestHospitalScopesAndBilling(t *testing.T) {
 		request(item.cookie, "GET", "/api/operator/machines", nil, 200, &options)
 		if len(options) != item.count {
 			t.Fatalf("unexpected machine list: %+v", options)
+		}
+		if item.cookie == sunrise {
+			for _, machine := range options {
+				var scanned store.MachineOption
+				request(sunrise, "GET", "/api/operator/machines/by-code?code="+machine.AssetCode, nil, 200, &scanned)
+				if machine.Name != sunriseNames[machine.AssetCode] || machine.SiteName != "Sunrise Multispeciality Hospital" || scanned != machine {
+					t.Fatalf("incorrect Sunrise label in list or QR lookup: %+v, %+v", machine, scanned)
+				}
+			}
 		}
 		request(item.cookie, "GET", "/api/operator/machines/by-code?code="+item.other, nil, 404, nil)
 	}
@@ -167,7 +177,7 @@ func TestHospitalScopesAndBilling(t *testing.T) {
 	stop.ID, stop.Action, stop.At = "10000000-0000-4000-9000-000000000001", "stop", start.At.Add(time.Second)
 	var completed schema.Session
 	request(sunrise, "POST", "/api/operator/events", stop, 200, &completed)
-	if completed.ID != start.Run || completed.SiteName != "Sunrise Multispeciality Hospital" || completed.Stop == nil || completed.Stop.Sub(completed.Start) != time.Second {
+	if completed.ID != start.Run || completed.MachineName != "Wet/dry vacuum" || completed.SiteName != "Sunrise Multispeciality Hospital" || completed.Stop == nil || completed.Stop.Sub(completed.Start) != time.Second {
 		t.Fatalf("unexpected facility-level run: %+v", completed)
 	}
 	request(supervisor, "POST", "/api/supervisor/sessions/"+completed.ID+"/review", store.Decision{

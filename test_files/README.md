@@ -17,7 +17,7 @@ Current seed asset codes from `setup-operator` / `relabel-demo`:
 
 | Asset code | Machine name |
 |------------|--------------|
-| `SCB-014` | Battery scrubber – ward corridors |
-| `VAC-027` | Wet/dry vacuum – OT annex |
+| `SCB-014` | Battery scrubber |
+| `VAC-027` | Wet/dry vacuum |
 
 Use a QR for the signed-in operator's hospital for a successful scan. A QR for the other hospital exercises the scope restriction.

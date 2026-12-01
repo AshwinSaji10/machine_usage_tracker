@@ -4,6 +4,7 @@ import type { SubmitAction } from "../../../hooks/useLiveWorkspace";
 import { stamp } from "../../../lib/time";
 import { fetchBillingEscalations } from "../../../services/billing.service";
 import { EscalationDetailsModal } from "./EscalationDetailsModal";
+import { sessionLocation } from "../../sessions/sessionLocation";
 
 export function BillingEscalations({
     refreshAuth,
@@ -46,7 +47,7 @@ export function BillingEscalations({
                                         <div className="queue-description">
                                             <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
                                             <p>
-                                                {row.clientName} / {row.siteName} · {stamp(row.startedAt)}
+                                                {sessionLocation(row)} · {stamp(row.startedAt)}
                                             </p>
                                             {escalateNote?.reason && (
                                                 <p className="queue-warning">Escalation: {escalateNote.reason}</p>
