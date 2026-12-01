@@ -166,7 +166,7 @@ func TestHospitalScopesAndBilling(t *testing.T) {
 	if again.Backup != "" || again.Credentials != "" {
 		t.Fatalf("unexpected files on rerun: %+v", again)
 	}
-	for collection, want := range map[string]int64{"machines": 5, "users": 5, "role_assignments": 5, "machine_sessions": 4, "billing_statements": 2} {
+	for collection, want := range map[string]int64{"machines": 5, "users": 7, "role_assignments": 7, "machine_sessions": 4, "billing_statements": 2} {
 		count, err := db.Collection(collection).CountDocuments(ctx, bson.M{})
 		if err != nil || count != want {
 			t.Fatalf("%s count got %d, want %d, err=%v", collection, count, want, err)

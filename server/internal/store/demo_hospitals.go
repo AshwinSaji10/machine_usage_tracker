@@ -110,6 +110,8 @@ func (s *Store) demoAccounts(ctx context.Context, sunrise, kims *demoHospital, o
 		{name: "Meera Joseph", email: "kims.operator@example.test", permission: OperatePermission, hospital: kims},
 		{name: "Arun Thomas", email: "kims.supervisor@example.test", permission: ReviewPermission, hospital: kims},
 		{name: "Lakshmi Pillai", email: "billing.admin@example.test", permission: BillingPermission},
+		{name: "Suresh Kumar", email: "sunrise.technician@example.test", permission: ServicePermission, hospital: sunrise},
+		{name: "Nikhil Varghese", email: "kims.technician@example.test", permission: ServicePermission, hospital: kims},
 	}
 	var credentials strings.Builder
 	for i := range accounts {
@@ -138,10 +140,10 @@ func (s *Store) demoAccounts(ctx context.Context, sunrise, kims *demoHospital, o
 			return path, err
 		}
 	}
-	roleNames := map[string]string{OperatePermission: "Hospital Demo Operator", ReviewPermission: "Hospital Demo Supervisor", BillingPermission: "Hospital Demo Billing Admin"}
+	roleNames := map[string]string{OperatePermission: "Hospital Demo Operator", ReviewPermission: "Hospital Demo Supervisor", BillingPermission: "Hospital Demo Billing Admin", ServicePermission: "Hospital Demo Technician"}
 	for _, a := range accounts {
 		roleID := bson.ObjectID{0x48, 0x4d, 0x58, 0x44, 0x45, 0x4d, 0x4f, 2}
-		for i, permission := range []string{OperatePermission, ReviewPermission, BillingPermission} {
+		for i, permission := range []string{OperatePermission, ReviewPermission, BillingPermission, ServicePermission} {
 			if a.permission == permission {
 				roleID[11] = byte(i + 1)
 				break
@@ -175,7 +177,7 @@ func (s *Store) demoAccounts(ctx context.Context, sunrise, kims *demoHospital, o
 			assignment["scope"], assignment["scope_id"] = "site", a.hospital.site
 			if a.permission == OperatePermission {
 				a.hospital.operator = a.id
-			} else {
+			} else if a.permission == ReviewPermission {
 				a.hospital.supervisor = a.id
 			}
 		}
