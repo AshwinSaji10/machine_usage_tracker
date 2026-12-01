@@ -83,6 +83,7 @@ func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (
 		clientFilter["client_id"] = q.Client
 	}
 	match := bson.M{"$match": q.filters()}
+	//mongodb aggregation pipeline
 	pipeline := bson.A{
 		bson.M{"$match": u.scopeFilter(ReviewPermission)},
 		bson.M{"$project": bson.M{

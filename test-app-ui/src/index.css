@@ -126,6 +126,7 @@ h2 { font-size: 1.27rem; line-height: 1.4; font-weight: 660; }
 .billing-statement-form { display: contents; margin: 0; }
 .billing-statement-fields {
     display: grid;
+    align-items: start;
     border: 0;
     margin: 0;
     padding: 0;
