@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../../components/Icon";
+import { parseAssetCode } from "../parseAssetCode";
 import { CameraScanner } from "./CameraScanner";
 import { QrImagePicker } from "./QrImagePicker";
 
@@ -13,6 +14,7 @@ export function ScanQrModal({
     onClose: () => void;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
+    const accepted = useRef(false);
     const [cameraFailed, setCameraFailed] = useState(false);
 
     useEffect(() => {
@@ -24,10 +26,17 @@ export function ScanQrModal({
 
     const handleCode = useCallback(
         (code: string) => {
+            if (!dialog.current?.open || accepted.current) return;
+            accepted.current = Boolean(parseAssetCode(code));
             onCode(code);
         },
         [onCode],
     );
+
+    function closeScanner() {
+        dialog.current?.close();
+        onClose();
+    }
 
     return (
         <dialog
@@ -36,12 +45,12 @@ export function ScanQrModal({
             aria-labelledby="scan-qr-title"
             onCancel={(event) => {
                 event.preventDefault();
-                onClose();
+                closeScanner();
             }}
         >
             <header className="dialog-head">
                 <h2 id="scan-qr-title">{ml ? "QR കോഡ് സ്കാൻ ചെയ്യുക" : "Scan QR code"}</h2>
-                <button type="button" className="icon-button" aria-label={ml ? "അടയ്ക്കുക" : "Close"} onClick={onClose}>
+                <button type="button" className="icon-button" aria-label={ml ? "അടയ്ക്കുക" : "Close"} onClick={closeScanner}>
                     <Icon name="close" />
                 </button>
             </header>
@@ -58,7 +67,7 @@ export function ScanQrModal({
                 <QrImagePicker ml={ml} onCode={handleCode} />
             </div>
             <footer className="dialog-foot">
-                <button type="button" onClick={onClose}>
+                <button type="button" onClick={closeScanner}>
                     {ml ? "റദ്ദാക്കുക" : "Cancel"}
                 </button>
             </footer>
