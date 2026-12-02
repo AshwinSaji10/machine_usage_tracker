@@ -3,15 +3,18 @@ import type { SubmitAction } from "../../../hooks/useLiveWorkspace";
 import { duration, stamp } from "../../../lib/time";
 import { approveSelected, reviewSession } from "../../../services/supervisor.service";
 import type { ApprovalItem, QueueGroup, QueueRow } from "../../../services/supervisor.service";
-import { QueueDetails } from "./QueueDetails";
+import { SessionDetailsModal } from "./SessionDetailsModal";
 
 export type ApprovalNotice = { message: string; skipped?: string[] };
 
 function exceptionReason(row: QueueRow) {
-    const reasons = (row.flags ?? []).map(flag => flag.replaceAll("_", " "));
+    const reasons = (row.flags ?? []).map(flag =>
+        flag === "escalated" ? "escalated to billing" : flag.replaceAll("_", " "),
+    );
     if (row.stoppedAt && !row.priced) reasons.push("missing pricing");
     if (row.lastAction === "correct") reasons.push("corrected stop time");
     if (row.lastAction === "late_device_stop") reasons.push("late device stop");
+    if (row.lastAction === "escalate") reasons.push("awaiting billing");
     return reasons.length ? reasons.join(" · ") : "Individual review required";
 }
 
@@ -56,6 +59,8 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
         notify({ message: "Session review saved." });
     });
 
+    const detailRow = open ? rows.find(row => row.id === open) : undefined;
+
     return <>
         {group === "ready" && rows.length > 0 && <div className="queue-bulk">
             <label><input type="checkbox" checked={chosen.length === rows.length}
@@ -64,32 +69,41 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
                 Select this page</label>
             <button className="primary" disabled={busy || !chosen.length} onClick={bulkApprove}>Approve selected ({chosen.length})</button>
         </div>}
-        <ul className="queue-list">{rows.map(row => {
-            const expanded = open === row.id;
-            return <li key={row.id}>
+        <ul className="queue-list">{rows.map(row => (
+            <li key={row.id}>
                 <div className="queue-row">
                     {group === "ready" && <input type="checkbox" aria-label={`Select ${row.machineName}, ${stamp(row.startedAt)}`}
                         checked={chosen.some(item => item.id === row.id)} disabled={busy}
                         onChange={e => toggle(row, e.target.checked)} />}
                     <div className="queue-description">
                         <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
-                        <p>{row.clientName} / {row.siteName} · {stamp(row.startedAt)}</p>
+                        <p>{sessionLocation(row)} · {stamp(row.startedAt)}</p>
                         {group === "exceptions" && <p className="queue-warning">{exceptionReason(row)}</p>}
                         {!row.stoppedAt && <p>Running · {duration(Date.parse(asOf) - Date.parse(row.startedAt))}</p>}
                         {group === "reviewed" && <p className="queue-outcome">{row.status}</p>}
                     </div>
                     <div className="queue-actions">
-                        <button aria-expanded={expanded} onClick={() => setOpen(expanded ? "" : row.id)}>
-                            {expanded ? "Close" : "Details"}
+                        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(row.id)}>
+                            Details
                         </button>
-                        {group === "ready" && <button disabled={busy} onClick={() => void submit(async () => {
+                        {group === "ready" && <button type="button" disabled={busy} onClick={() => void submit(async () => {
                             await reviewSession(row.id, { action: "approve", revision: row.revision, reason: null, stoppedAt: null });
                             notify({ message: `Approved ${row.machineName} · ${row.assetCode}.` });
                         })}>Approve</button>}
                     </div>
                 </div>
-                {expanded && <QueueDetails key={row.id} id={row.id} busy={busy} submit={submitDetail} refreshAuth={refreshAuth} />}
-            </li>;
-        })}</ul>
+            </li>
+        ))}</ul>
+        {detailRow && (
+            <SessionDetailsModal
+                id={detailRow.id}
+                title={`${detailRow.machineName} · ${detailRow.assetCode}`}
+                busy={busy}
+                submit={submitDetail}
+                refreshAuth={refreshAuth}
+                onClose={() => setOpen("")}
+            />
+        )}
     </>;
 }
+import { sessionLocation } from "../../sessions/sessionLocation";

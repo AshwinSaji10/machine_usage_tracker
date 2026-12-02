@@ -3,6 +3,8 @@ import { reviewSession } from "../../../services/supervisor.service";
 import type { SessionRow } from "../../../services/session.types";
 
 export function ReviewForm({ row: r, busy, submit }: { row: SessionRow; busy: boolean; submit: SubmitAction }) {
+    const escalated = r.flags.includes("escalated");
+
     return (
         <form
             onSubmit={(e) => {
@@ -22,23 +24,31 @@ export function ReviewForm({ row: r, busy, submit }: { row: SessionRow; busy: bo
         >
             <label>
                 Review reason
-                <input name="reason" />
+                <input name="reason" placeholder="Required for reject, correct, or escalate" />
             </label>
             <label>
                 Corrected stop (for corrections)
                 <input type="datetime-local" name="end" step="1" />
             </label>
-            {r.status !== "approved" && (
-                <button value="approve" disabled={busy}>
+            {escalated && <p className="local-note">Escalated to billing. Waiting for billing admin resolution.</p>}
+            {r.status !== "approved" && !escalated && (
+                <button type="submit" value="approve" disabled={busy}>
                     Approve
                 </button>
             )}
-            <button value="correct" disabled={busy}>
-                Correct stop
-            </button>
-            {r.status !== "approved" && (
-                <button value="reject" disabled={busy}>
+            {!escalated && (
+                <button type="submit" value="correct" disabled={busy}>
+                    Correct stop
+                </button>
+            )}
+            {r.status !== "approved" && !escalated && (
+                <button type="submit" value="reject" disabled={busy}>
                     Reject
+                </button>
+            )}
+            {r.status !== "approved" && r.status !== "rejected" && !escalated && (
+                <button type="submit" value="escalate" disabled={busy}>
+                    Escalate to billing
                 </button>
             )}
         </form>

@@ -20,21 +20,48 @@ export function WorkspaceContent({
 }) {
     const available = availableWorkspaces(user);
     const active = available.find(({ id }) => id === view) ?? available[0];
-    switch (active?.id) {
-        case "operate":
-            return <OperatorPage key={user.id} user={user} lang={lang} refreshAuth={refreshAuth} />;
-        case "supervisor":
-            return <SupervisorPage key={user.id} refreshAuth={refreshAuth} />;
-        case "billing":
-            return <BillingPage key={user.id} refreshAuth={refreshAuth} />;
-        case "maintenance":
-            return <MaintenancePage key={user.id} refreshAuth={refreshAuth} />;
-        default:
-            return (
-                <WorkCard>
-                    <h1>{lang === "ml" ? "പ്രവർത്തനാനുമതി ലഭിച്ചിട്ടില്ല" : "No workspace assigned"}</h1>
-                    <p>{user.name}</p>
-                </WorkCard>
-            );
+    const allowed = new Set(available.map(({ id }) => id));
+
+    if (!active) {
+        return (
+            <WorkCard>
+                <h1>{lang === "ml" ? "പ്രവർത്തനാനുമതി ലഭിച്ചിട്ടില്ല" : "No workspace assigned"}</h1>
+                <p>{user.name}</p>
+            </WorkCard>
+        );
     }
+
+    return (
+        <>
+            {allowed.has("operate") && (
+                <div className="workspace-slot" hidden={active.id !== "operate"}>
+                    <OperatorPage
+                        user={user}
+                        lang={lang}
+                        refreshAuth={refreshAuth}
+                        active={active.id === "operate"}
+                    />
+                </div>
+            )}
+            {allowed.has("supervisor") && (
+                <div className="workspace-slot" hidden={active.id !== "supervisor"}>
+                    <SupervisorPage refreshAuth={refreshAuth} active={active.id === "supervisor"} />
+                </div>
+            )}
+            {allowed.has("billing") && (
+                <div className="workspace-slot" hidden={active.id !== "billing"}>
+                    <BillingPage refreshAuth={refreshAuth} active={active.id === "billing"} />
+                </div>
+            )}
+            {allowed.has("maintenance") && (
+                <div className="workspace-slot" hidden={active.id !== "maintenance"}>
+                    <MaintenancePage
+                        refreshAuth={refreshAuth}
+                        active={active.id === "maintenance"}
+                        permissions={user.permissions}
+                    />
+                </div>
+            )}
+        </>
+    );
 }

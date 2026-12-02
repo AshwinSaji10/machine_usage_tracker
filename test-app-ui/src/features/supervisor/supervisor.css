@@ -1,13 +1,84 @@
-.work-area:has(.supervisor) { width: min(100%, 920px); }
-.supervisor > h1 + p, .queue-description p { color: #50645a; font-size: .9rem; }
-.queue-filters, .supervisor .queue-tabs { display: grid; gap: 10px; margin: 20px 0; }
-.queue-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.supervisor .queue-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.queue-tabs button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
+.queue-description p { color: #50645a; font-size: .9rem; }
+.session-details-modal {
+    width: min(calc(100% - 32px), 560px);
+    max-height: min(90dvh, 720px);
+    padding: 0;
+    border: 1px solid #cfdbd3;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.session-details-modal[open] { display: flex; }
+.session-details-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.session-details-body .work-card {
+    margin: 0;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+}
+
+/* Fixed chrome — never scrolls; list fills the rest */
+.supervisor > .supervisor-chrome {
+    flex: 0 0 auto;
+    overflow: visible;
+    max-height: none;
+}
+.supervisor .work-heading { margin-bottom: 6px; }
+.supervisor .work-heading h1 { font-size: clamp(1.35rem, 4vw, 1.85rem); }
+.supervisor .session-filters { margin: 6px 0; gap: 8px; }
+.supervisor .session-filters select { min-height: 40px; padding: 6px 10px; }
+.supervisor .queue-tabs {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0 10px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.queue-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    text-align: left;
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: .9rem;
+}
 .queue-tabs span { border-radius: 16px; background: #486b591a; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .queue-tabs [aria-pressed=true] span { background: #ffffff2b; }
-.queue-panel, .queue-finances { background: white; border: 1px solid #cfdbd3; border-radius: 14px; padding: clamp(14px, 3vw, 24px); }
-.queue-panel h2 { margin-bottom: 12px; }
+
+.queue-panel, .queue-finances {
+    background: white;
+    border: 1px solid #cfdbd3;
+    border-radius: 14px;
+    padding: clamp(12px, 2.5vw, 20px);
+}
+
+/* List panel takes remaining height; only .tile-scroll scrolls */
+.supervisor > .queue-panel-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.supervisor .queue-panel-head { flex: 0 0 auto; }
+.supervisor > .queue-panel-body > .tile-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-right: 8px;
+    scrollbar-gutter: stable;
+}
+.supervisor > .queue-panel-body > .queue-pages { flex: 0 0 auto; }
+
+.queue-panel h2 { margin-bottom: 8px; font-size: 1.1rem; }
 .queue-list { list-style: none; padding: 0; margin: 0; }
 .queue-list > li, .queue-pages { border-top: 1px solid #dbe2dd; }
 .queue-row, .queue-bulk, .queue-pages, .queue-actions, .queue-bulk label { display: flex; align-items: center; gap: 10px; }
@@ -20,13 +91,30 @@
 .queue-pages { font-size: .9rem; }
 .queue-bulk input, .queue-row input[type=checkbox] { width: 20px; min-height: 20px; height: 20px; accent-color: #116249; }
 .queue-row button, .queue-pages button { min-height: 40px; padding: 6px 12px; }
-.queue-empty, .queue-notice { padding: 12px 0; }
+.queue-empty, .queue-notice { padding: 8px 0; }
 .queue-empty button { margin-top: 12px; }
-.queue-finances { margin-top: 16px; }
-.queue-finances summary { cursor: pointer; font-weight: 630; }
+
+/* Fixed footer chrome under the list */
+.supervisor > .queue-finances {
+    flex: 0 0 auto;
+    margin: 10px 0 0;
+    padding: 8px 12px;
+}
+.supervisor .queue-finances summary {
+    cursor: pointer;
+    font-weight: 630;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+}
 .queue-finances dl > div { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .queue-actions { flex-wrap: wrap; }
-@media (max-width: 640px) {
+
+@media (max-width: 900px) {
     .supervisor .queue-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .queue-filters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    .supervisor .session-filters { grid-template-columns: minmax(0, 1fr); }
+    .supervisor .queue-tabs { gap: 6px; margin: 6px 0 8px; }
+    .queue-tabs button { min-height: 36px; font-size: .85rem; padding: 5px 8px; }
 }

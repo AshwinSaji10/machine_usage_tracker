@@ -39,6 +39,19 @@ const paths = {
             <path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" />
         </>
     ),
+    image: (
+        <>
+            <rect x="3.5" y="5" width="17" height="14" rx="2" />
+            <circle cx="9" cy="10" r="1.5" />
+            <path d="m8 16 3.5-3.5L14 15l2-2 3 3" />
+        </>
+    ),
+    history: (
+        <>
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 8v4.5l3 1.5" />
+        </>
+    ),
 };
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
     return (

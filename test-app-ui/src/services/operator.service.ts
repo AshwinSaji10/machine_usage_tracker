@@ -20,6 +20,14 @@ export function fetchMachines(userId: string, signal: AbortSignal) {
     });
 }
 
+export function fetchMachineByCode(userId: string, code: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ code });
+    return request<Machine>(`/api/operator/machines/by-code?${params}`, {
+        signal,
+        headers: { "X-Operator-ID": userId },
+    });
+}
+
 export function fetchOperatorSessions(userId: string, signal: AbortSignal) {
     return request<Snapshot<OperatorRow>>("/api/operator/sessions", {
         signal,
