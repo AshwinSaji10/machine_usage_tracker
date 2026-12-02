@@ -4,3 +4,8 @@
   status = 200
   force = true
   headers = { "ngrok-skip-browser-warning" = "1" }
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
