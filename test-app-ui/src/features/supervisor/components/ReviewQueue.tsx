@@ -19,10 +19,9 @@ function exceptionReason(row: QueueRow) {
     return reasons.length ? reasons.join(" · ") : "Individual review required";
 }
 
-function queueRowDate(row: QueueRow, group: QueueGroup) {
-    if (group === "reviewed" && row.reviewedAt) return `Reviewed ${queueTimestamp(row.reviewedAt)}`;
-    if (group !== "running" && row.stoppedAt) return `Completed ${queueTimestamp(row.stoppedAt)}`;
-    return `Started ${queueTimestamp(row.startedAt)}`;
+function queueRowDate(row: QueueRow) {
+    if (row.stoppedAt) return `Completed — ${queueTimestamp(row.stoppedAt)}`;
+    return `Started — ${queueTimestamp(row.startedAt)}`;
 }
 
 function queueRuntime(row: QueueRow, asOf: string) {
@@ -87,16 +86,22 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
         <ul className="queue-list">{rows.map(row => (
             <li key={row.id}>
                 <div className="queue-row">
-                    {group === "ready" && <input type="checkbox" aria-label={`Select ${row.machineName}, ${queueRowDate(row, group)}`}
+                    {group === "ready" && <input type="checkbox" aria-label={`Select ${row.machineName}, ${queueRowDate(row)}`}
                         checked={chosen.some(item => item.id === row.id)} disabled={busy}
                         onChange={e => toggle(row, e.target.checked)} />}
                     <div className="queue-description">
-                        <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
-                        <p>{sessionLocation(row)} · {queueRowDate(row, group)}</p>
-                        <p className="queue-metrics">{queueRuntime(row, asOf)} · {queueCost(row)}</p>
+                        <p className="queue-title">
+                            <strong>{row.machineName}</strong> <span className="queue-asset">{row.assetCode}</span>
+                            <span className={`queue-outcome status-${row.status}`}>{row.status}</span>
+                        </p>
+                        <p>{sessionLocation(row)}</p>
+                        <p>{queueRowDate(row)}</p>
+                        <p className="queue-metrics">
+                            <span>Runtime — {queueRuntime(row, asOf)}</span>
+                            <span>Cost — {queueCost(row)}</span>
+                        </p>
                         {(group === "exceptions" || (group === "running" && !!row.flags?.length)) &&
                             <p className="queue-warning">{exceptionReason(row)}</p>}
-                        {group === "reviewed" && <p className="queue-outcome">{row.status}</p>}
                     </div>
                     <div className="queue-actions">
                         <button type="button" aria-haspopup="dialog" onClick={() => setOpen(row.id)}>

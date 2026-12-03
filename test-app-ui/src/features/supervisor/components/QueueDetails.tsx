@@ -17,7 +17,7 @@ export function QueueDetails({ id, busy, submit, refreshAuth }: {
     if (error) return <p role="alert">{error}</p>;
     if (!data) return <p role="status">Loading session…</p>;
     return (
-        <SessionCard row={data} asOf={receivedAt} deviceEvent={false} history={<SessionHistory row={data} />}>
+        <SessionCard row={data} asOf={receivedAt} deviceEvent={false} statusBadge history={<SessionHistory row={data} />}>
             {data.stoppedAt && data.status !== "rejected" &&
                 <ReviewForm key={data.revision} row={data} submit={submit} busy={busy} />}
         </SessionCard>
