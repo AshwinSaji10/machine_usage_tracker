@@ -31,5 +31,26 @@ Printed machine QR codes encode **only** the machine’s unique `asset_code` as 
 
 Sample PNG stickers for camera or **Choose QR image** testing live in [`test_files/`](test_files/). Use a file whose payload matches an asset code in **Choose from list** for the signed-in operator. Older `SCTEST-*.png` payloads are stale after relabel — regenerate stickers for `SCB-014` / `VAC-027`, or pick machines from the list.
 
+## Switch the Netlify backend
+
+Set `TRACKER_BACKEND` as a build environment variable in Netlify, then redeploy the site to apply it.
+
+| `TRACKER_BACKEND` | API and database |
+| --- | --- |
+| `render` or unset | Render runs the Go API and reads `MONGODB_URI` and `MONGODB_DATABASE` from its own environment. |
+| `ngrok` | Netlify sends API requests through ngrok to your local Go server. Use the local MongoDB settings below. |
+
+For `ngrok`, start local MongoDB, then run the Go server from the repository root in PowerShell:
+
+```powershell
+cd server
+$env:MONGODB_URI = 'mongodb://127.0.0.1:27017'
+$env:MONGODB_DATABASE = 'collection_manager'
+$env:LISTEN_ADDR = '127.0.0.1:8080'
+go run ./cmd/server
+```
+
+Run `ngrok http 8080` in a second terminal. The ngrok profile defaults to the tunnel previously used by this repo. If ngrok shows a different forwarding URL, set `NGROK_BACKEND_URL` in Netlify to that HTTPS origin and redeploy. Keep the Atlas credentials in Render's environment. Local MongoDB and Atlas hold independent data.
+
 # to run the frontend app
 npm run dev
