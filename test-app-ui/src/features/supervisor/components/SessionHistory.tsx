@@ -1,32 +1,51 @@
-import { useState } from "react";
 import { stamp } from "../../../lib/time";
 import type { SessionRow } from "../../../services/session.types";
 
+const historyLabels: Record<string, string> = {
+    start: "Session started",
+    stop: "Session stopped",
+    approve: "Approved",
+    reject: "Rejected",
+    correct: "Stop time corrected",
+    escalate: "Sent to billing",
+    late_device_stop: "Device reported a late stop",
+};
+const systemActor = "000000000000000000000000";
+
+function historyLabel(action: string) {
+    return historyLabels[action] ?? action.replaceAll("_", " ");
+}
+
+function historyNote(reason: string) {
+    if (/^\d{4}-\d{2}-\d{2}T/.test(reason) && !Number.isNaN(Date.parse(reason))) return stamp(reason);
+    return reason;
+}
+
 export function SessionHistory({ row: r }: { row: SessionRow }) {
-    const [page, setPage] = useState(0);
-    const pages = Math.max(1, Math.ceil(r.audit.length / 10));
-    const current = Math.min(page, pages - 1);
-    const end = r.audit.length - current * 10;
-    const events = r.audit.slice(Math.max(0, end - 10), end).reverse();
+    const events = [...r.audit].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     return (
-        <details>
-            <summary>Session history</summary>
-            <ul>
-                {events.map((event, i) => (
-                    <li key={i}>
-                        {stamp(event.at)} · {event.action} ·{" "}
-                        {event.actor === "000000000000000000000000" ? "System" : event.actor}
-                        {event.reason && " · " + event.reason}
-                        {event.previousStop && " · Previous stop " + stamp(event.previousStop)}
-                    </li>
-                ))}
-            </ul>
-            {pages > 1 && <div className="queue-pages" aria-label="Session history pages">
-                <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>Newer</button>
-                <span>Page {current + 1} of {pages}</span>
-                <button type="button" disabled={current + 1 === pages} onClick={() => setPage(current + 1)}>Older</button>
-            </div>}
-            {r.deviceStop && <p>Device stop: {stamp(r.deviceStop)}</p>}
-        </details>
+        <section className="session-logs" aria-labelledby="session-logs-title">
+            <h3 id="session-logs-title">Session logs</h3>
+            <div className="session-log-box" tabIndex={0}>
+                {events.length === 0 ? <p>No history recorded.</p> : (
+                    <ol className="session-log">
+                        {events.map((event, i) => (
+                            <li key={i} className="session-log-entry">
+                                <p className="session-log-line">
+                                    <strong>
+                                        {i + 1}. {historyLabel(event.action)}
+                                        {event.actor === systemActor ? " · System" : ""}
+                                    </strong>
+                                    <time dateTime={event.at}>{stamp(event.at)}</time>
+                                </p>
+                                {event.reason ? <p>{historyNote(event.reason)}</p> : null}
+                                {event.previousStop ? <p>Previous stop {stamp(event.previousStop)}</p> : null}
+                            </li>
+                        ))}
+                    </ol>
+                )}
+                {r.deviceStop && <p>Device recorded stop at {stamp(r.deviceStop)}</p>}
+            </div>
+        </section>
     );
 }

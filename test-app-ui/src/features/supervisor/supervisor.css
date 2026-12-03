@@ -1,4 +1,4 @@
-.queue-description p { color: #50645a; font-size: .9rem; }
+.queue-description p { color: #50645a; font-size: .9rem; margin: 0; line-height: 1.35; }
 .session-details-modal {
     width: min(calc(100% - 32px), 560px);
     max-height: min(90dvh, 720px);
@@ -22,6 +22,66 @@
     border: 0;
     padding: 0;
 }
+.session-details-body .session-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+.session-details-body .session-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 18px;
+}
+.session-details-body .session-runtime,
+.session-details-body .session-cost {
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #163a32;
+}
+.session-details-body .session-metric-label {
+    font-size: .78rem;
+    font-weight: 650;
+    color: #50645a;
+}
+.session-details-body .session-status {
+    text-transform: capitalize;
+    font-size: .85rem;
+    font-weight: 650;
+    color: #163a32;
+    background: #486b591a;
+    border-radius: 999px;
+    padding: 2px 10px;
+}
+.session-details-body .session-status.status-approved,
+.queue-title .queue-outcome.status-approved { color: #0f7a3a; background: #0f7a3a1a; }
+.session-details-body .session-status.status-pending,
+.queue-title .queue-outcome.status-pending { color: #b86e00; background: #b86e001f; }
+.session-details-body .session-status.status-rejected,
+.queue-title .queue-outcome.status-rejected { color: #c13535; background: #c135351a; }
+.session-details-body .session-status.status-running,
+.queue-title .queue-outcome.status-running { color: #1a6fb5; background: #1a6fb51a; }
+.session-logs { display: grid; gap: 8px; }
+.session-logs h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+.session-log-box {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    max-height: 5rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #dbe2dd;
+    border-radius: 10px;
+    padding: 6px 8px;
+}
+.session-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.session-log-entry { display: grid; gap: 2px; }
+.session-log-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.session-log-line time,
+.session-log-box p { color: #50645a; font-size: .9rem; margin: 0; }
 
 /* Fixed chrome — never scrolls; list fills the rest */
 .supervisor > .supervisor-chrome {
@@ -33,6 +93,9 @@
 .supervisor .work-heading h1 { font-size: clamp(1.35rem, 4vw, 1.85rem); }
 .supervisor .session-filters { margin: 6px 0; gap: 8px; }
 .supervisor .session-filters select { min-height: 40px; padding: 6px 10px; }
+.supervisor-scope .scope-value { min-width: 0; overflow-wrap: anywhere; }
+.scope-value span { display: block; margin-bottom: 4px; color: #50645a; font-size: .9rem; }
+.scope-value strong { font-weight: 650; }
 .supervisor .queue-tabs {
     display: grid;
     gap: 8px;
@@ -51,6 +114,17 @@
 }
 .queue-tabs span { border-radius: 16px; background: #486b591a; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .queue-tabs [aria-pressed=true] span { background: #ffffff2b; }
+.queue-date-filters { margin: 0 0 10px; }
+.queue-date-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.queue-date-presets button[aria-pressed=true] { background: #163a32; color: white; }
+.queue-date-presets button, .queue-custom-dates input, .queue-custom-dates button {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: .9rem;
+}
+.queue-custom-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 8px; align-items: end; margin-top: 8px; }
+.queue-custom-dates p { grid-column: 1 / -1; color: #82420c; font-size: .9rem; }
+.queue-result-count { color: #50645a; font-size: .9rem; padding-bottom: 6px; }
 
 .queue-panel, .queue-finances {
     background: white;
@@ -83,9 +157,32 @@
 .queue-list > li, .queue-pages { border-top: 1px solid #dbe2dd; }
 .queue-row, .queue-bulk, .queue-pages, .queue-actions, .queue-bulk label { display: flex; align-items: center; gap: 10px; }
 .queue-row { padding: 12px 0; flex-wrap: wrap; }
-.queue-description { flex: 1 1 215px; min-width: 0; overflow-wrap: anywhere; }
-.queue-description > span { font: .83rem ui-monospace, monospace; color: #50645a; }
+.queue-description {
+    flex: 1 1 215px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    display: grid;
+    gap: 1px;
+    line-height: 1.35;
+}
+.queue-description p.queue-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: #172e27; }
+.queue-title .queue-outcome {
+    color: #50645a;
+    font-size: .85rem;
+    font-weight: 650;
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+.queue-description .queue-asset { font: .83rem ui-monospace, monospace; color: #50645a; }
 .queue-description .queue-warning { color: #82420c; font-weight: 650; }
+.queue-description p.queue-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    color: #163a32;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
 .queue-outcome, .queue-finances dt { text-transform: capitalize; }
 .queue-bulk, .queue-pages { justify-content: space-between; flex-wrap: wrap; padding: 10px 0; }
 .queue-pages { font-size: .9rem; }
@@ -106,15 +203,28 @@
     min-height: 36px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
 }
+.queue-finances summary span { color: #50645a; font-size: .85rem; font-weight: 500; }
 .queue-finances dl > div { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .queue-actions { flex-wrap: wrap; }
 
+@media (min-width: 640px) {
+    .session-log-box { max-height: 6rem; }
+}
+@media (min-width: 900px) {
+    .session-log-box { max-height: 7rem; }
+}
 @media (max-width: 900px) {
     .supervisor .queue-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-    .supervisor .session-filters { grid-template-columns: minmax(0, 1fr); }
+    .supervisor .supervisor-scope { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .supervisor .queue-tabs { gap: 6px; margin: 6px 0 8px; }
     .queue-tabs button { min-height: 36px; font-size: .85rem; padding: 5px 8px; }
+    .queue-custom-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .queue-custom-dates button { justify-self: start; }
+}
+@media (max-height: 720px) {
+    .supervisor > .supervisor-chrome { flex: 0 1 auto; max-height: 65%; overflow-y: auto; }
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"math/big"
+	"slices"
 	"sort"
 	"time"
 
@@ -20,36 +21,53 @@ type QueueQuery struct {
 	Group        string
 	Page         int
 	Client, Site bson.ObjectID
+	Dates        *QueueDateRange
 }
+
+type QueueDateRange struct{ From, To time.Time }
 
 type QueueOption struct {
 	ID   bson.ObjectID `bson:"_id" json:"id"`
 	Name string        `bson:"name" json:"name"`
 }
 
+type SupervisorSite struct {
+	QueueOption `bson:",inline"`
+	ClientID    bson.ObjectID `bson:"client_id" json:"clientId"`
+}
+
+type SupervisorScope struct {
+	Clients []QueueOption    `json:"clients"`
+	Sites   []SupervisorSite `json:"sites"`
+}
+
 type QueueRow struct {
-	ID          string     `bson:"_id" json:"id"`
-	MachineName string     `bson:"machine_name" json:"machineName"`
-	Asset       string     `bson:"asset_code" json:"assetCode"`
-	ClientName  string     `bson:"client_name" json:"clientName"`
-	SiteName    string     `bson:"site_name" json:"siteName"`
-	Start       time.Time  `bson:"started_at" json:"startedAt"`
-	Stop        *time.Time `bson:"stopped_at" json:"stoppedAt,omitempty"`
-	Status      string     `bson:"status" json:"status"`
-	Priced      bool       `bson:"priced" json:"priced"`
-	Flags       []string   `bson:"flags" json:"flags"`
-	Revision    int64      `bson:"revision" json:"revision"`
-	LastAction  string     `bson:"last_action" json:"lastAction,omitempty"`
+	ID          string           `bson:"_id" json:"id"`
+	MachineName string           `bson:"machine_name" json:"machineName"`
+	Asset       string           `bson:"asset_code" json:"assetCode"`
+	ClientName  string           `bson:"client_name" json:"clientName"`
+	SiteName    string           `bson:"site_name" json:"siteName"`
+	Start       time.Time        `bson:"started_at" json:"startedAt"`
+	Stop        *time.Time       `bson:"stopped_at" json:"stoppedAt,omitempty"`
+	ReviewedAt  *time.Time       `bson:"reviewed_at" json:"reviewedAt,omitempty"`
+	Status      string           `bson:"status" json:"status"`
+	Priced      bool             `bson:"priced" json:"priced"`
+	Currency    string           `bson:"currency" json:"currency"`
+	Amount      *bson.Decimal128 `bson:"amount,omitempty" json:"amount,omitempty"`
+	Flags       []string         `bson:"flags" json:"flags"`
+	Revision    int64            `bson:"revision" json:"revision"`
+	LastAction  string           `bson:"last_action" json:"lastAction,omitempty"`
 }
 
 type QueuePage struct {
-	AsOf     time.Time      `json:"asOf"`
-	Page     int            `json:"page"`
-	PageSize int            `json:"pageSize"`
-	Counts   map[string]int `json:"counts"`
-	Clients  []QueueOption  `json:"clients"`
-	Sites    []QueueOption  `json:"sites"`
-	Rows     []QueueRow     `json:"rows"`
+	AsOf          time.Time      `json:"asOf"`
+	Page          int            `json:"page"`
+	PageSize      int            `json:"pageSize"`
+	Counts        map[string]int `json:"counts"`
+	FilteredCount int            `json:"filteredCount"`
+	Clients       []QueueOption  `json:"clients"`
+	Sites         []QueueOption  `json:"sites"`
+	Rows          []QueueRow     `json:"rows"`
 }
 
 type FinancialTotal struct {
@@ -69,10 +87,44 @@ type ApprovalResult struct {
 	Reason   string `json:"reason,omitempty"`
 }
 
+func (s *Store) SupervisorScope(ctx context.Context, u Identity) (SupervisorScope, error) {
+	scope := SupervisorScope{Clients: []QueueOption{}, Sites: []SupervisorSite{}}
+	clientIDs, siteIDs, company := u.scopeTargets(ReviewPermission)
+	siteFilter := bson.M{}
+	if !company {
+		siteFilter["$or"] = bson.A{bson.M{"_id": bson.M{"$in": siteIDs}}, bson.M{"client_id": bson.M{"$in": clientIDs}}}
+	}
+	sites, err := s.db.Collection("sites").Find(ctx, siteFilter, options.Find().
+		SetProjection(bson.M{"name": 1, "client_id": 1}).SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}))
+	if err != nil {
+		return scope, err
+	}
+	if err = sites.All(ctx, &scope.Sites); err != nil {
+		return scope, err
+	}
+	clientFilter := bson.M{}
+	if !company {
+		for _, site := range scope.Sites {
+			clientIDs = append(clientIDs, site.ClientID)
+		}
+		clientFilter["_id"] = bson.M{"$in": clientIDs}
+	}
+	clients, err := s.db.Collection("clients").Find(ctx, clientFilter, options.Find().
+		SetProjection(bson.M{"name": 1}).SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}))
+	if err != nil {
+		return scope, err
+	}
+	err = clients.All(ctx, &scope.Clients)
+	return scope, err
+}
+
 func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (QueuePage, error) {
 	page := QueuePage{AsOf: time.Now().UTC(), Page: q.Page, PageSize: SupervisorPageSize, Counts: map[string]int{"exceptions": 0, "ready": 0, "running": 0, "reviewed": 0}}
 	if _, ok := page.Counts[q.Group]; !ok || q.Page < 1 || q.Page > 2147483647 {
 		return page, bad("invalid queue or page")
+	}
+	if q.Dates != nil && (q.Group == "running" || !q.Dates.From.Before(q.Dates.To)) {
+		return page, bad("invalid queue date range")
 	}
 	direction := -1
 	if q.Group == "exceptions" {
@@ -83,27 +135,47 @@ func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (
 		clientFilter["client_id"] = q.Client
 	}
 	match := bson.M{"$match": q.filters()}
-	//mongodb aggregation pipeline
+	closed := bson.M{"$ne": bson.A{bson.M{"$ifNull": bson.A{"$stopped_at", nil}}, nil}}
+	running := bson.M{"$and": bson.A{bson.M{"$not": bson.A{closed}}, bson.M{"$eq": bson.A{"$status", "running"}}}}
+	projection := bson.M{
+		"machine_name": 1, "asset_code": 1, "client_id": 1, "client_name": 1,
+		"site_id": 1, "site_name": 1, "started_at": 1, "stopped_at": 1,
+		"status": 1, "priced": 1, "currency": 1, "amount": 1, "revision": 1, "flags": 1, "queue": reviewGroup(closed, running),
+		"running": running, "last_action": bson.M{"$arrayElemAt": bson.A{"$audit.action", -1}},
+	}
+	selection := q.filters()
+	var queueDate any = bson.M{"$ifNull": bson.A{"$stopped_at", "$started_at"}}
+	if q.Group == "running" {
+		selection["running"] = true
+		queueDate = "$started_at"
+	} else {
+		selection["queue"] = q.Group
+	}
+	if q.Group == "reviewed" {
+		projection["reviewed_at"] = latestReviewDate()
+		queueDate = bson.M{"$ifNull": bson.A{"$reviewed_at", queueDate}}
+	}
+	rows := bson.A{bson.M{"$match": selection}, bson.M{"$set": bson.M{"queue_date": queueDate}}}
+	facets := bson.M{
+		"clients": queueOptions("client", bson.M{}),
+		"sites":   queueOptions("site", clientFilter),
+		"counts": bson.A{match, bson.M{"$group": bson.M{
+			"_id": "$queue", "count": bson.M{"$sum": 1}, "running": bson.M{"$sum": bson.M{"$cond": bson.A{"$running", 1, 0}}},
+		}}},
+	}
+	if q.Dates != nil {
+		rows = append(rows, bson.M{"$match": bson.M{"queue_date": bson.M{"$gte": q.Dates.From, "$lt": q.Dates.To}}})
+		facets["filtered"] = slices.Concat(rows, bson.A{bson.M{"$count": "count"}})
+	}
+	facets["rows"] = append(rows,
+		bson.M{"$sort": bson.D{{Key: "queue_date", Value: direction}, {Key: "_id", Value: direction}}},
+		bson.M{"$skip": int64(q.Page-1) * SupervisorPageSize},
+		bson.M{"$limit": SupervisorPageSize},
+	)
 	pipeline := bson.A{
 		bson.M{"$match": u.scopeFilter(ReviewPermission)},
-		bson.M{"$project": bson.M{
-			"machine_name": 1, "asset_code": 1, "client_id": 1, "client_name": 1,
-			"site_id": 1, "site_name": 1, "started_at": 1, "stopped_at": 1,
-			"status": 1, "priced": 1, "revision": 1, "flags": 1, "queue": reviewGroup(),
-			"last_action": bson.M{"$arrayElemAt": bson.A{"$audit.action", -1}},
-		}},
-		bson.M{"$facet": bson.M{
-			"clients": queueOptions("client", bson.M{}),
-			"sites":   queueOptions("site", clientFilter),
-			"counts":  bson.A{match, bson.M{"$group": bson.M{"_id": "$queue", "count": bson.M{"$sum": 1}}}},
-			"rows": bson.A{
-				match,
-				bson.M{"$match": bson.M{"queue": q.Group}},
-				bson.M{"$sort": bson.D{{Key: "started_at", Value: direction}, {Key: "_id", Value: direction}}},
-				bson.M{"$skip": int64(q.Page-1) * SupervisorPageSize},
-				bson.M{"$limit": SupervisorPageSize},
-			},
-		}},
+		bson.M{"$project": projection},
+		bson.M{"$facet": facets},
 	}
 	cur, err := s.db.Collection("machine_sessions").Aggregate(ctx, pipeline)
 	if err != nil {
@@ -113,10 +185,12 @@ func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (
 	var result struct {
 		Clients, Sites []QueueOption
 		Counts         []struct {
-			Group string `bson:"_id"`
-			Count int
+			Group   string `bson:"_id"`
+			Count   int
+			Running int
 		}
-		Rows []QueueRow
+		Filtered []struct{ Count int }
+		Rows     []QueueRow
 	}
 	if !cur.Next(ctx) {
 		return page, cur.Err()
@@ -125,8 +199,16 @@ func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (
 		return page, err
 	}
 	page.Clients, page.Sites, page.Rows = result.Clients, result.Sites, result.Rows
+	liveCount := 0
 	for _, item := range result.Counts {
 		page.Counts[item.Group] = item.Count
+		liveCount += item.Running
+	}
+	page.Counts["running"] = liveCount
+	if q.Dates == nil {
+		page.FilteredCount = page.Counts[q.Group]
+	} else if len(result.Filtered) != 0 {
+		page.FilteredCount = result.Filtered[0].Count
 	}
 	return page, nil
 }
@@ -238,15 +320,25 @@ func (q QueueQuery) filters() bson.M {
 	return f
 }
 
-// Classify resolved sessions first: their historical flags remain on the record.
-func reviewGroup() bson.M {
-	closed := bson.M{"$ne": bson.A{bson.M{"$ifNull": bson.A{"$stopped_at", nil}}, nil}}
+// Classify resolved sessions first because their historical flags remain on the record.
+// Flagged live sessions belong to Exceptions and are also selected by the running filter.
+func reviewGroup(closed, running bson.M) bson.M {
 	clean := bson.M{"$eq": bson.A{bson.M{"$size": bson.M{"$ifNull": bson.A{"$flags", bson.A{}}}}, 0}}
 	return bson.M{"$switch": bson.M{"branches": bson.A{
 		bson.M{"case": bson.M{"$in": bson.A{"$status", bson.A{"approved", "rejected"}}}, "then": "reviewed"},
 		bson.M{"case": bson.M{"$and": bson.A{closed, clean, "$priced", bson.M{"$eq": bson.A{"$status", "pending"}}}}, "then": "ready"},
-		bson.M{"case": bson.M{"$and": bson.A{bson.M{"$not": bson.A{closed}}, clean, bson.M{"$eq": bson.A{"$status", "running"}}}}, "then": "running"},
+		bson.M{"case": bson.M{"$and": bson.A{running, clean}}, "then": "running"},
 	}, "default": "exceptions"}}
+}
+
+func latestReviewDate() bson.M {
+	return bson.M{"$max": bson.M{"$map": bson.M{
+		"input": bson.M{"$ifNull": bson.A{"$audit", bson.A{}}},
+		"as":    "entry",
+		"in": bson.M{"$cond": bson.A{
+			bson.M{"$in": bson.A{"$$entry.action", bson.A{"approve", "reject"}}}, "$$entry.at", nil,
+		}},
+	}}}
 }
 
 func queueOptions(field string, match bson.M) bson.A {

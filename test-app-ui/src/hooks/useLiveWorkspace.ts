@@ -5,6 +5,7 @@ export function useLiveWorkspace<T>(
     fetchSnapshot: (signal: AbortSignal) => Promise<T>,
     refreshAuth: () => void,
     active = true,
+    refreshMode: "poll" | "focus-and-reconnect" = "poll",
 ) {
     const [data, setData] = useState<T>();
     const [receivedAt, setReceivedAt] = useState("");
@@ -35,12 +36,21 @@ export function useLiveWorkspace<T>(
             }
         }
         void load();
+        if (refreshMode === "focus-and-reconnect") {
+            window.addEventListener("focus", load);
+            window.addEventListener("online", load);
+            return () => {
+                controller.abort();
+                window.removeEventListener("focus", load);
+                window.removeEventListener("online", load);
+            };
+        }
         const timer = setInterval(load, 3000);
         return () => {
             controller.abort();
             clearInterval(timer);
         };
-    }, [fetchSnapshot, revision, refreshAuth, active]);
+    }, [fetchSnapshot, revision, refreshAuth, active, refreshMode]);
 
     async function submit(action: () => Promise<unknown>) {
         if (busy) return;

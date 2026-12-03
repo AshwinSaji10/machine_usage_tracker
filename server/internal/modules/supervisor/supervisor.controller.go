@@ -40,12 +40,17 @@ func (c *controller) review(r *http.Request, u store.Identity) (int, any, error)
 }
 
 func (c *controller) queue(r *http.Request, u store.Identity) (int, any, error) {
-	q, err := supervisorQuery(r)
+	q, err := supervisorQueueQuery(r)
 	if err != nil {
 		return 0, nil, err
 	}
 	page, err := c.store.SupervisorQueue(r.Context(), u, q)
 	return 200, page, err
+}
+
+func (c *controller) scope(r *http.Request, u store.Identity) (int, any, error) {
+	scope, err := c.store.SupervisorScope(r.Context(), u)
+	return 200, scope, err
 }
 
 func (c *controller) totals(r *http.Request, u store.Identity) (int, any, error) {
