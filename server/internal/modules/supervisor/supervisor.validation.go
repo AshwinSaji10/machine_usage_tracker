@@ -3,6 +3,7 @@ package supervisor
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"collectionmanager/internal/httpapi"
 	"collectionmanager/internal/store"
@@ -31,5 +32,23 @@ func supervisorQuery(r *http.Request) (store.QueueQuery, error) {
 			*target = id
 		}
 	}
+	return q, nil
+}
+
+func supervisorQueueQuery(r *http.Request) (store.QueueQuery, error) {
+	q, err := supervisorQuery(r)
+	if err != nil {
+		return q, err
+	}
+	values := r.URL.Query()
+	if !values.Has("from") && !values.Has("to") {
+		return q, nil
+	}
+	from, fromErr := time.Parse(time.RFC3339, values.Get("from"))
+	to, toErr := time.Parse(time.RFC3339, values.Get("to"))
+	if fromErr != nil || toErr != nil || !from.Before(to) || q.Group == "running" {
+		return q, httpapi.Error(400, "Invalid queue date range.")
+	}
+	q.Dates = &store.QueueDateRange{From: from, To: to}
 	return q, nil
 }

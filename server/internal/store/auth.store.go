@@ -241,21 +241,29 @@ func (u Identity) clientBilling(client bson.ObjectID) bool {
 }
 
 func (u Identity) scopeFilter(code string) bson.M {
-	clients, sites := []bson.ObjectID{}, []bson.ObjectID{}
+	clients, sites, company := u.scopeTargets(code)
+	if company {
+		return bson.M{}
+	}
+	return bson.M{"$or": bson.A{bson.M{"site_id": bson.M{"$in": sites}}, bson.M{"client_id": bson.M{"$in": clients}}}}
+}
+
+func (u Identity) scopeTargets(code string) (clients, sites []bson.ObjectID, company bool) {
+	clients, sites = []bson.ObjectID{}, []bson.ObjectID{}
 	for _, g := range u.Grants {
 		if g.Permission != code {
 			continue
 		}
 		switch g.Scope {
 		case "company":
-			return bson.M{}
+			return clients, sites, true
 		case "client":
 			clients = append(clients, g.Target)
 		case "site":
 			sites = append(sites, g.Target)
 		}
 	}
-	return bson.M{"$or": bson.A{bson.M{"site_id": bson.M{"$in": sites}}, bson.M{"client_id": bson.M{"$in": clients}}}}
+	return clients, sites, false
 }
 
 func hasPermission(u Identity, p string) bool { return slices.Contains(u.Permissions, p) }

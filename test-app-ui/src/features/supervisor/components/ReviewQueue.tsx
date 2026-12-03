@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { SubmitAction } from "../../../hooks/useLiveWorkspace";
-import { duration, stamp } from "../../../lib/time";
+import { duration } from "../../../lib/time";
 import { approveSelected, reviewSession } from "../../../services/supervisor.service";
 import type { ApprovalItem, QueueGroup, QueueRow } from "../../../services/supervisor.service";
 import { SessionDetailsModal } from "./SessionDetailsModal";
+import { queueTimestamp } from "../queueDates";
 
 export type ApprovalNotice = { message: string; skipped?: string[] };
 
@@ -16,6 +17,12 @@ function exceptionReason(row: QueueRow) {
     if (row.lastAction === "late_device_stop") reasons.push("late device stop");
     if (row.lastAction === "escalate") reasons.push("awaiting billing");
     return reasons.length ? reasons.join(" · ") : "Individual review required";
+}
+
+function queueRowDate(row: QueueRow, group: QueueGroup) {
+    if (group === "reviewed" && row.reviewedAt) return `Reviewed ${queueTimestamp(row.reviewedAt)}`;
+    if (group !== "running" && row.stoppedAt) return `Completed ${queueTimestamp(row.stoppedAt)}`;
+    return `Started ${queueTimestamp(row.startedAt)}`;
 }
 
 export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAuth }: {
@@ -45,7 +52,7 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
             const results = await approveSelected(chosen.map(({ id, revision }) => ({ id, revision })));
             const skipped = results.filter(result => !result.approved).map(result => {
                 const row = chosen.find(item => item.id === result.id)!;
-                return `${row.machineName} · ${row.assetCode} · ${stamp(row.startedAt)} — ${result.reason}`;
+                return `${row.machineName} · ${row.assetCode} · ${queueTimestamp(row.startedAt)} — ${result.reason}`;
             });
             const approved = results.length - skipped.length;
             notify({ message: `${approved} of ${results.length} approved.`, skipped });
@@ -72,13 +79,14 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
         <ul className="queue-list">{rows.map(row => (
             <li key={row.id}>
                 <div className="queue-row">
-                    {group === "ready" && <input type="checkbox" aria-label={`Select ${row.machineName}, ${stamp(row.startedAt)}`}
+                    {group === "ready" && <input type="checkbox" aria-label={`Select ${row.machineName}, ${queueRowDate(row, group)}`}
                         checked={chosen.some(item => item.id === row.id)} disabled={busy}
                         onChange={e => toggle(row, e.target.checked)} />}
                     <div className="queue-description">
                         <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
-                        <p>{sessionLocation(row)} · {stamp(row.startedAt)}</p>
-                        {group === "exceptions" && <p className="queue-warning">{exceptionReason(row)}</p>}
+                        <p>{sessionLocation(row)} · {queueRowDate(row, group)}</p>
+                        {(group === "exceptions" || (group === "running" && !!row.flags?.length)) &&
+                            <p className="queue-warning">{exceptionReason(row)}</p>}
                         {!row.stoppedAt && <p>Running · {duration(Date.parse(asOf) - Date.parse(row.startedAt))}</p>}
                         {group === "reviewed" && <p className="queue-outcome">{row.status}</p>}
                     </div>

@@ -33,6 +33,9 @@
 .supervisor .work-heading h1 { font-size: clamp(1.35rem, 4vw, 1.85rem); }
 .supervisor .session-filters { margin: 6px 0; gap: 8px; }
 .supervisor .session-filters select { min-height: 40px; padding: 6px 10px; }
+.supervisor-scope .scope-value { min-width: 0; overflow-wrap: anywhere; }
+.scope-value span { display: block; margin-bottom: 4px; color: #50645a; font-size: .9rem; }
+.scope-value strong { font-weight: 650; }
 .supervisor .queue-tabs {
     display: grid;
     gap: 8px;
@@ -51,6 +54,17 @@
 }
 .queue-tabs span { border-radius: 16px; background: #486b591a; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .queue-tabs [aria-pressed=true] span { background: #ffffff2b; }
+.queue-date-filters { margin: 0 0 10px; }
+.queue-date-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.queue-date-presets button[aria-pressed=true] { background: #163a32; color: white; }
+.queue-date-presets button, .queue-custom-dates input, .queue-custom-dates button {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: .9rem;
+}
+.queue-custom-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 8px; align-items: end; margin-top: 8px; }
+.queue-custom-dates p { grid-column: 1 / -1; color: #82420c; font-size: .9rem; }
+.queue-result-count { color: #50645a; font-size: .9rem; padding-bottom: 6px; }
 
 .queue-panel, .queue-finances {
     background: white;
@@ -106,7 +120,9 @@
     min-height: 36px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
 }
+.queue-finances summary span { color: #50645a; font-size: .85rem; font-weight: 500; }
 .queue-finances dl > div { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .queue-actions { flex-wrap: wrap; }
 
@@ -114,7 +130,12 @@
     .supervisor .queue-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-    .supervisor .session-filters { grid-template-columns: minmax(0, 1fr); }
+    .supervisor .supervisor-scope { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .supervisor .queue-tabs { gap: 6px; margin: 6px 0 8px; }
     .queue-tabs button { min-height: 36px; font-size: .85rem; padding: 5px 8px; }
+    .queue-custom-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .queue-custom-dates button { justify-self: start; }
+}
+@media (max-height: 720px) {
+    .supervisor > .supervisor-chrome { flex: 0 1 auto; max-height: 65%; overflow-y: auto; }
 }

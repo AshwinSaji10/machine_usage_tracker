@@ -53,8 +53,11 @@ func TestSupervisorQueueAndApprovals(t *testing.T) {
 		return p
 	}
 	p := queue("exceptions", 1, site)
-	if len(p.Rows) != 4 || p.Rows[0].ID != "corrected" || p.Counts["ready"] != 11 || p.Counts["running"] != 1 || p.Counts["reviewed"] != 2 || len(p.Sites) != 1 || len(p.Clients) != 1 {
+	if len(p.Rows) != 4 || p.Rows[0].ID != "corrected" || p.Counts["ready"] != 11 || p.Counts["running"] != 2 || p.Counts["reviewed"] != 2 || len(p.Sites) != 1 || len(p.Clients) != 1 {
 		t.Fatalf("unexpected scoped queues: %+v", p)
+	}
+	if p := queue("running", 1, site); len(p.Rows) != 2 || p.Rows[0].ID != "live-warning" || p.FilteredCount != 2 {
+		t.Fatal("flagged live session missing from Running", p)
 	}
 	if p := queue("ready", 1, site); len(p.Rows) != 10 || p.Rows[0].ID != "normal-11" {
 		t.Fatal("first page", p)
@@ -98,5 +101,111 @@ func TestSupervisorQueueAndApprovals(t *testing.T) {
 		if _, err := s.ApproveNormal(ctx, supervisor, items); !errors.Is(err, store.ErrInvalidRecord) {
 			t.Fatal("accepted invalid batch", err)
 		}
+	}
+}
+
+func TestSupervisorQueueDateFilters(t *testing.T) {
+	ctx, db := testutil.Database(t)
+	s := store.New(db)
+	client, site, other := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
+	user := store.Identity{Grants: []store.Grant{{Permission: store.ReviewPermission, Scope: "site", Target: site}}}
+	from := time.Date(2026, 12, 2, 18, 30, 0, 0, time.UTC)
+	to := from.Add(24 * time.Hour)
+	yesterday := from.Add(-time.Hour)
+	stoppedToday := from.Add(time.Hour)
+
+	insert := func(id, status string, start time.Time, stop *time.Time, scope bson.ObjectID, flags []string, audit ...schema.Audit) {
+		t.Helper()
+		r := schema.Session{ID: id, Status: status, Start: start, Stop: stop, Site: scope, Client: client, Priced: stop != nil, Flags: flags, Audit: audit}
+		if _, err := db.Collection("machine_sessions").InsertOne(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 11; i++ {
+		insert(fmt.Sprintf("ready-%02d", i), "pending", yesterday, &from, site, nil)
+		insert(fmt.Sprintf("tomorrow-%02d", i), "pending", yesterday, &to, site, nil)
+	}
+	insert("outside", "pending", yesterday, &from, other, nil)
+	insert("approved-today", "approved", yesterday, &yesterday, site, nil,
+		schema.Audit{Action: "approve", At: from}, schema.Audit{Action: "stop", At: to})
+	insert("rejected-tomorrow", "rejected", yesterday, &stoppedToday, site, nil, schema.Audit{Action: "reject", At: to})
+	insert("legacy-review", "approved", yesterday, &stoppedToday, site, nil)
+	insert("legacy-without-stop", "rejected", from, nil, site, nil)
+	insert("closed-exception", "review", yesterday, &stoppedToday, site, []string{"overlap"})
+	insert("live-exception", "running", from, nil, site, []string{"late_start"})
+
+	queue := func(group string, page int) store.QueuePage {
+		t.Helper()
+		result, err := s.SupervisorQueue(ctx, user, store.QueueQuery{
+			Group: group, Page: page, Dates: &store.QueueDateRange{From: from, To: to},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	ready := queue("ready", 1)
+	if ready.Counts["ready"] != 22 || ready.FilteredCount != 11 || len(ready.Rows) != 10 || ready.Rows[0].ID != "ready-10" {
+		t.Fatal("date range was not applied before paging", ready)
+	}
+	if second := queue("ready", 2); second.FilteredCount != 11 || len(second.Rows) != 1 || second.Rows[0].ID != "ready-00" {
+		t.Fatal("unexpected second page", second)
+	}
+	reviewed := queue("reviewed", 1)
+	if reviewed.Counts["reviewed"] != 4 || reviewed.FilteredCount != 3 || len(reviewed.Rows) != 3 ||
+		reviewed.Rows[0].ID != "legacy-review" || reviewed.Rows[0].ReviewedAt != nil || reviewed.Rows[1].ID != "legacy-without-stop" ||
+		reviewed.Rows[2].ID != "approved-today" || reviewed.Rows[2].ReviewedAt == nil || !reviewed.Rows[2].ReviewedAt.Equal(from) {
+		t.Fatal("unexpected reviewed dates", reviewed)
+	}
+	if exceptions := queue("exceptions", 1); exceptions.FilteredCount != 2 || len(exceptions.Rows) != 2 || exceptions.Rows[0].ID != "live-exception" || exceptions.Rows[1].ID != "closed-exception" {
+		t.Fatal("unexpected exception dates", exceptions)
+	}
+}
+
+func TestSupervisorScopeIncludesAssignedSitesWithoutSessions(t *testing.T) {
+	ctx, db := testutil.Database(t)
+	s := store.New(db)
+	client, other, empty := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
+	first, second, third := bson.NewObjectID(), bson.NewObjectID(), bson.NewObjectID()
+	if _, err := db.Collection("clients").InsertMany(ctx, []schema.Client{
+		{ID: client, Name: "Alpha"}, {ID: other, Name: "Beta"}, {ID: empty, Name: "Gamma"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Collection("sites").InsertMany(ctx, []schema.Site{
+		{ID: first, Name: "East", ClientID: client}, {ID: second, Name: "West", ClientID: client},
+		{ID: third, Name: "Other", ClientID: other},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	readScope := func(grants ...store.Grant) store.SupervisorScope {
+		t.Helper()
+		scope, err := s.SupervisorScope(ctx, store.Identity{Grants: grants})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return scope
+	}
+	if scope := readScope(store.Grant{Permission: store.ReviewPermission, Scope: "site", Target: second},
+		store.Grant{Permission: store.OperatePermission, Scope: "company"}); len(scope.Sites) != 1 || scope.Sites[0].ID != second ||
+		scope.Sites[0].ClientID != client || len(scope.Clients) != 1 || scope.Clients[0].ID != client {
+		t.Fatal("unexpected site scope", scope)
+	}
+	if scope := readScope(store.Grant{Permission: store.ReviewPermission, Scope: "client", Target: client}); len(scope.Sites) != 2 || scope.Sites[0].ID != first || scope.Sites[1].ID != second || len(scope.Clients) != 1 || scope.Clients[0].ID != client {
+		t.Fatal("unexpected client scope", scope)
+	}
+	if scope := readScope(store.Grant{Permission: store.ReviewPermission, Scope: "client", Target: empty}); len(scope.Sites) != 0 || len(scope.Clients) != 1 || scope.Clients[0].ID != empty {
+		t.Fatal("missing assigned client with no sites", scope)
+	}
+	if scope := readScope(store.Grant{Permission: store.ReviewPermission, Scope: "site", Target: first},
+		store.Grant{Permission: store.ReviewPermission, Scope: "client", Target: other}); len(scope.Sites) != 2 ||
+		scope.Sites[0].ID != first || scope.Sites[1].ID != third || len(scope.Clients) != 2 {
+		t.Fatal("unexpected scope across clients", scope)
+	}
+	if scope := readScope(); scope.Clients == nil || scope.Sites == nil || len(scope.Clients) != 0 || len(scope.Sites) != 0 {
+		t.Fatal("expected empty lists without grants", scope)
+	}
+	if scope := readScope(store.Grant{Permission: store.ReviewPermission, Scope: "company"}); len(scope.Sites) != 3 || len(scope.Clients) != 3 {
+		t.Fatal("unexpected company scope", scope)
 	}
 }
