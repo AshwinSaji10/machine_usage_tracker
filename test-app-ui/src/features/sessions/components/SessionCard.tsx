@@ -8,13 +8,16 @@ export function SessionCard({
     row,
     asOf,
     history,
+    deviceEvent = true,
     children,
 }: {
     row: SessionRow;
     asOf: string;
     history?: ReactNode;
+    deviceEvent?: boolean;
     children?: ReactNode;
 }) {
+    const cost = row.priced ? row.currency + " " + row.amount : "Unpriced";
     return (
         <WorkCard>
             <h2>
@@ -26,13 +29,15 @@ export function SessionCard({
             <p>
                 {stamp(row.startedAt)} – {row.stoppedAt ? stamp(row.stoppedAt) : "Running"}
             </p>
-            <p>
-                {duration(Date.parse(row.stoppedAt || asOf) - Date.parse(row.startedAt))} · {row.status}
-                {" · "}
-                {row.priced ? row.currency + " " + row.amount : "Unpriced"}
+            <p className="session-metrics">
+                <span className="session-runtime">{duration(Date.parse(row.stoppedAt || asOf) - Date.parse(row.startedAt))}</span>
+                <span className="session-metric-sep"> · </span>
+                <span className="session-status">{row.status}</span>
+                <span className="session-metric-sep"> · </span>
+                <span className="session-cost">{cost}</span>
             </p>
             {history}
-            <p>Last device event received: {stamp(row.stopReceived || row.startReceived)}</p>
+            {deviceEvent && <p>Last device event received: {stamp(row.stopReceived || row.startReceived)}</p>}
             {row.flags.length > 0 && <p>{row.flags.join(", ").replaceAll("_", " ")}</p>}
             {children}
         </WorkCard>

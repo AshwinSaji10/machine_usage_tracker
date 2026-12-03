@@ -42,19 +42,21 @@ type SupervisorScope struct {
 }
 
 type QueueRow struct {
-	ID          string     `bson:"_id" json:"id"`
-	MachineName string     `bson:"machine_name" json:"machineName"`
-	Asset       string     `bson:"asset_code" json:"assetCode"`
-	ClientName  string     `bson:"client_name" json:"clientName"`
-	SiteName    string     `bson:"site_name" json:"siteName"`
-	Start       time.Time  `bson:"started_at" json:"startedAt"`
-	Stop        *time.Time `bson:"stopped_at" json:"stoppedAt,omitempty"`
-	ReviewedAt  *time.Time `bson:"reviewed_at" json:"reviewedAt,omitempty"`
-	Status      string     `bson:"status" json:"status"`
-	Priced      bool       `bson:"priced" json:"priced"`
-	Flags       []string   `bson:"flags" json:"flags"`
-	Revision    int64      `bson:"revision" json:"revision"`
-	LastAction  string     `bson:"last_action" json:"lastAction,omitempty"`
+	ID          string           `bson:"_id" json:"id"`
+	MachineName string           `bson:"machine_name" json:"machineName"`
+	Asset       string           `bson:"asset_code" json:"assetCode"`
+	ClientName  string           `bson:"client_name" json:"clientName"`
+	SiteName    string           `bson:"site_name" json:"siteName"`
+	Start       time.Time        `bson:"started_at" json:"startedAt"`
+	Stop        *time.Time       `bson:"stopped_at" json:"stoppedAt,omitempty"`
+	ReviewedAt  *time.Time       `bson:"reviewed_at" json:"reviewedAt,omitempty"`
+	Status      string           `bson:"status" json:"status"`
+	Priced      bool             `bson:"priced" json:"priced"`
+	Currency    string           `bson:"currency" json:"currency"`
+	Amount      *bson.Decimal128 `bson:"amount,omitempty" json:"amount,omitempty"`
+	Flags       []string         `bson:"flags" json:"flags"`
+	Revision    int64            `bson:"revision" json:"revision"`
+	LastAction  string           `bson:"last_action" json:"lastAction,omitempty"`
 }
 
 type QueuePage struct {
@@ -138,7 +140,7 @@ func (s *Store) SupervisorQueue(ctx context.Context, u Identity, q QueueQuery) (
 	projection := bson.M{
 		"machine_name": 1, "asset_code": 1, "client_id": 1, "client_name": 1,
 		"site_id": 1, "site_name": 1, "started_at": 1, "stopped_at": 1,
-		"status": 1, "priced": 1, "revision": 1, "flags": 1, "queue": reviewGroup(closed, running),
+		"status": 1, "priced": 1, "currency": 1, "amount": 1, "revision": 1, "flags": 1, "queue": reviewGroup(closed, running),
 		"running": running, "last_action": bson.M{"$arrayElemAt": bson.A{"$audit.action", -1}},
 	}
 	selection := q.filters()

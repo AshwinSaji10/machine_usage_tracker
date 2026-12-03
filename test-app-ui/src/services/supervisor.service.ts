@@ -10,7 +10,11 @@ export const queueLabels = {
 export type QueueGroup = keyof typeof queueLabels;
 export type QueueQuery = { group: QueueGroup; page: number; client: string; site: string; from?: string; to?: string };
 export type QueueRow = Pick<SessionRow, "id" | "machineName" | "assetCode" | "clientName" | "siteName" |
-    "startedAt" | "stoppedAt" | "status" | "priced" | "flags" | "revision"> & { lastAction?: string; reviewedAt?: string };
+    "startedAt" | "stoppedAt" | "status" | "priced" | "currency" | "flags" | "revision"> & {
+    amount?: string;
+    lastAction?: string;
+    reviewedAt?: string;
+};
 type FilterOption = { id: string; name: string };
 export type SupervisorScope = { clients: FilterOption[]; sites: (FilterOption & { clientId: string })[] };
 type QueuePage = {

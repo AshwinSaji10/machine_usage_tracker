@@ -5,14 +5,12 @@ import { QueueDetails } from "./QueueDetails";
 
 export function SessionDetailsModal({
     id,
-    title,
     busy,
     submit,
     refreshAuth,
     onClose,
 }: {
     id: string;
-    title: string;
     busy: boolean;
     submit: SubmitAction;
     refreshAuth: () => void;
@@ -44,7 +42,6 @@ export function SessionDetailsModal({
                 </button>
             </header>
             <div className="dialog-body session-details-body">
-                <p className="local-note">{title}</p>
                 <QueueDetails id={id} busy={busy} submit={submit} refreshAuth={refreshAuth} />
             </div>
         </dialog>,

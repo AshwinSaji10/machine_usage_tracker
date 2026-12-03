@@ -56,6 +56,14 @@ func TestSupervisorQueueAndApprovals(t *testing.T) {
 	if len(p.Rows) != 4 || p.Rows[0].ID != "corrected" || p.Counts["ready"] != 11 || p.Counts["running"] != 2 || p.Counts["reviewed"] != 2 || len(p.Sites) != 1 || len(p.Clients) != 1 {
 		t.Fatalf("unexpected scoped queues: %+v", p)
 	}
+	if p.Rows[0].Currency != "INR" || p.Rows[0].Amount == nil || p.Rows[0].Amount.String() != "10.05" {
+		t.Fatalf("priced queue row missing amount: %+v", p.Rows[0])
+	}
+	for _, row := range p.Rows {
+		if row.ID == "unpriced" && row.Amount != nil {
+			t.Fatal("unpriced row included an amount")
+		}
+	}
 	if p := queue("running", 1, site); len(p.Rows) != 2 || p.Rows[0].ID != "live-warning" || p.FilteredCount != 2 {
 		t.Fatal("flagged live session missing from Running", p)
 	}

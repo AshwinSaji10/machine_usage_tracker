@@ -22,6 +22,25 @@
     border: 0;
     padding: 0;
 }
+.session-details-body .session-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 18px;
+}
+.session-details-body .session-metric-sep { display: none; }
+.session-details-body .session-runtime,
+.session-details-body .session-cost {
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #163a32;
+}
+.session-details-body .session-status {
+    text-transform: capitalize;
+    color: #50645a;
+    font-weight: 650;
+}
 
 /* Fixed chrome — never scrolls; list fills the rest */
 .supervisor > .supervisor-chrome {
@@ -100,6 +119,11 @@
 .queue-description { flex: 1 1 215px; min-width: 0; overflow-wrap: anywhere; }
 .queue-description > span { font: .83rem ui-monospace, monospace; color: #50645a; }
 .queue-description .queue-warning { color: #82420c; font-weight: 650; }
+.queue-description p.queue-metrics {
+    color: #163a32;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
 .queue-outcome, .queue-finances dt { text-transform: capitalize; }
 .queue-bulk, .queue-pages { justify-content: space-between; flex-wrap: wrap; padding: 10px 0; }
 .queue-pages { font-size: .9rem; }

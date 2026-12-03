@@ -25,6 +25,14 @@ function queueRowDate(row: QueueRow, group: QueueGroup) {
     return `Started ${queueTimestamp(row.startedAt)}`;
 }
 
+function queueRuntime(row: QueueRow, asOf: string) {
+    return duration(Date.parse(row.stoppedAt || asOf) - Date.parse(row.startedAt));
+}
+
+function queueCost(row: QueueRow) {
+    return row.priced && row.amount ? `${row.currency} ${row.amount}` : "Unpriced";
+}
+
 export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAuth }: {
     rows: QueueRow[];
     group: QueueGroup;
@@ -85,9 +93,9 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
                     <div className="queue-description">
                         <strong>{row.machineName}</strong> <span>{row.assetCode}</span>
                         <p>{sessionLocation(row)} · {queueRowDate(row, group)}</p>
+                        <p className="queue-metrics">{queueRuntime(row, asOf)} · {queueCost(row)}</p>
                         {(group === "exceptions" || (group === "running" && !!row.flags?.length)) &&
                             <p className="queue-warning">{exceptionReason(row)}</p>}
-                        {!row.stoppedAt && <p>Running · {duration(Date.parse(asOf) - Date.parse(row.startedAt))}</p>}
                         {group === "reviewed" && <p className="queue-outcome">{row.status}</p>}
                     </div>
                     <div className="queue-actions">
@@ -105,7 +113,6 @@ export function ReviewQueue({ rows, group, asOf, busy, submit, notify, refreshAu
         {detailRow && (
             <SessionDetailsModal
                 id={detailRow.id}
-                title={`${detailRow.machineName} · ${detailRow.assetCode}`}
                 busy={busy}
                 submit={submitDetail}
                 refreshAuth={refreshAuth}
